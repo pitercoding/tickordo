@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useOptimistic, useRef, useTransition } from "react";
+import {
+    useEffect,
+    useOptimistic,
+    useRef,
+    useTransition,
+    type MouseEvent,
+} from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { TicketList } from "@/lib/api/tickets";
@@ -114,6 +120,18 @@ export default function TicketsTableClient({
         }
 
         select({ ...DEFAULT_TICKET_QUERY, sort: selection.sort });
+    }
+
+    // The title is the real link; clicking elsewhere on its row is a shortcut.
+    function openTicket(event: MouseEvent, id: string) {
+        const onLink = (event.target as Element).closest("a");
+        const modified = event.ctrlKey || event.metaKey || event.shiftKey;
+
+        if (onLink || modified || window.getSelection()?.toString()) {
+            return;
+        }
+
+        router.push(`/tickets/${id}`);
     }
 
     // Keep a category from the URL visible even if no ticket has it anymore.
@@ -320,7 +338,8 @@ export default function TicketsTableClient({
                             {items.map((ticket) => (
                                 <tr
                                     key={ticket.id}
-                                    className={`transition ${
+                                    onClick={(event) => openTicket(event, ticket.id)}
+                                    className={`cursor-pointer transition ${
                                         ticket.latest_triage_priority === "critical"
                                             ? "bg-red-50/60 hover:bg-red-50"
                                             : "hover:bg-slate-50"
