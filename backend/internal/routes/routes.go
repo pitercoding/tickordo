@@ -3,6 +3,7 @@ package routes
 import (
 	"net/http"
 
+	"github.com/pitercoding/tickordo/api"
 	"github.com/pitercoding/tickordo/internal/handlers"
 )
 
@@ -26,6 +27,11 @@ func RegisterRoutes(
 ) {
 	// Health check endpoint.
 	mux.HandleFunc("GET /health", handlers.Health)
+
+	// API documentation: the OpenAPI specification and Swagger UI.
+	mux.HandleFunc("GET /openapi.yaml", api.Specification)
+	mux.HandleFunc("GET /docs", api.Page)
+	mux.HandleFunc("GET /docs/init.js", api.Script)
 
 	// Ticket endpoints.
 	// Only ticket creation is rate limited here; reads are not.

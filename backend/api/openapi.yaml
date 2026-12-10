@@ -1,0 +1,581 @@
+openapi: 3.0.3
+
+info:
+  title: Tickordo API
+  version: 1.0.0
+  description: >-
+    Support tickets with AI-assisted triage.
+
+
+    The API has no authentication. This is a portfolio demo, so use fictional
+    data only. Creating tickets and starting a triage are rate limited, and
+    every triage is a billed OpenAI request.
+  license:
+    name: MIT
+    url: https://github.com/pitercoding/tickordo/blob/main/LICENSE
+
+# No operation requires authentication.
+security: []
+
+servers:
+  - url: /
+    description: This server
+
+tags:
+  - name: Tickets
+    description: Create, list and update support tickets.
+  - name: Triage
+    description: AI analyses of a ticket.
+  - name: Dashboard
+    description: Summaries shown on the dashboard.
+  - name: Health
+    description: Availability of the API.
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      operationId: getHealth
+      summary: Check that the API is running
+      description: Does not check the database.
+      responses:
+        "200":
+          description: The API is running.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    example: ok
+
+  /tickets:
+    get:
+      tags: [Tickets]
+      operationId: listTickets
+      summary: List tickets, one page at a time
+      description: >-
+        Filters combine with AND. An empty parameter is the same as omitting it.
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000000
+            default: 1
+        - name: limit
+          in: query
+          description: Tickets per page.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [newest, oldest, title-asc, title-desc]
+            default: newest
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/TicketStatus"
+        - name: priority
+          in: query
+          description: Priority of the latest triage.
+          schema:
+            $ref: "#/components/schemas/Priority"
+        - name: category
+          in: query
+          description: Category of the latest triage, matched exactly.
+          schema:
+            type: string
+            maxLength: 50
+        - name: q
+          in: query
+          description: Part of the title, ignoring case.
+          schema:
+            type: string
+            maxLength: 255
+      responses:
+        "200":
+          description: >-
+            The requested page. A page past the last one has no items.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketList"
+        "400":
+          description: A parameter is invalid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: limit must be an integer between 1 and 50
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      tags: [Tickets]
+      operationId: createTicket
+      summary: Create a ticket
+      description: >-
+        Title and description are trimmed. Rate limited per client IP, 20
+        requests every 10 minutes by default. Unknown fields are rejected.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTicketRequest"
+      responses:
+        "201":
+          description: The new ticket, with status open.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ticket"
+        "400":
+          description: The body is invalid or a field breaks a rule.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                missing:
+                  value:
+                    error: title and description are required
+                malformed:
+                  value:
+                    error: invalid request body
+        "413":
+          $ref: "#/components/responses/BodyTooLarge"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /tickets/categories:
+    get:
+      tags: [Tickets]
+      operationId: listTicketCategories
+      summary: List the categories that tickets can be filtered by
+      description: Distinct categories of the latest triages, in alphabetical order.
+      responses:
+        "200":
+          description: The categories, possibly empty.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+              example: [Account access, Billing, Bug]
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /tickets/{id}:
+    parameters:
+      - $ref: "#/components/parameters/TicketID"
+    get:
+      tags: [Tickets]
+      operationId: getTicket
+      summary: Get a ticket
+      responses:
+        "200":
+          description: The ticket.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ticket"
+        "400":
+          $ref: "#/components/responses/InvalidTicketID"
+        "404":
+          $ref: "#/components/responses/TicketNotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    patch:
+      tags: [Tickets]
+      operationId: updateTicketStatus
+      summary: Change the status of a ticket
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateStatusRequest"
+      responses:
+        "204":
+          description: The status was updated.
+        "400":
+          description: The ID, body or status is invalid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: invalid ticket status
+        "404":
+          $ref: "#/components/responses/TicketNotFound"
+        "413":
+          $ref: "#/components/responses/BodyTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /tickets/{id}/triage:
+    parameters:
+      - $ref: "#/components/parameters/TicketID"
+    post:
+      tags: [Triage]
+      operationId: createTriage
+      summary: Analyze a ticket with AI
+      description: >-
+        Sends the ticket to OpenAI and stores the result. Earlier analyses are
+        kept. The request must have no body. Limited per client IP (5 every 10
+        minutes by default), by a quota shared by all clients (100 a day) and by
+        the number of analyses running at once (3). It can take up to a minute.
+      responses:
+        "201":
+          description: The new analysis.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Triage"
+        "400":
+          description: The ID is invalid or the request has a body.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: request body must be empty
+        "404":
+          $ref: "#/components/responses/TicketNotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          description: Every analysis slot is in use.
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: triage service is busy, please try again shortly
+    get:
+      tags: [Triage]
+      operationId: getLatestTriage
+      summary: Get the latest analysis of a ticket
+      responses:
+        "200":
+          description: The latest analysis.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Triage"
+        "400":
+          $ref: "#/components/responses/InvalidTicketID"
+        "404":
+          description: The ticket does not exist or was never analyzed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ticket:
+                  value:
+                    error: ticket not found
+                triage:
+                  value:
+                    error: ticket triage not found
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /tickets/{id}/triages:
+    parameters:
+      - $ref: "#/components/parameters/TicketID"
+    get:
+      tags: [Triage]
+      operationId: listTriages
+      summary: List every analysis of a ticket
+      description: Newest first. Not paginated, since triage is rate limited.
+      responses:
+        "200":
+          description: The analyses, possibly empty.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Triage"
+        "400":
+          $ref: "#/components/responses/InvalidTicketID"
+        "404":
+          $ref: "#/components/responses/TicketNotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /dashboard/stats:
+    get:
+      tags: [Dashboard]
+      operationId: getDashboardStats
+      summary: Get the dashboard counters
+      responses:
+        "200":
+          description: The counters.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /dashboard/needs-attention:
+    get:
+      tags: [Dashboard]
+      operationId: listTicketsNeedingAttention
+      summary: List the most urgent unresolved tickets
+      description: >-
+        Up to 5 unresolved tickets whose latest triage is critical or high,
+        critical first and newest first within a priority.
+      responses:
+        "200":
+          description: The tickets, possibly empty.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 5
+                items:
+                  $ref: "#/components/schemas/Ticket"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+components:
+  parameters:
+    TicketID:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  headers:
+    RetryAfter:
+      description: Seconds to wait before trying again.
+      schema:
+        type: integer
+
+  responses:
+    InvalidTicketID:
+      description: The ID is not a UUID.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: invalid ticket ID
+    TicketNotFound:
+      description: No ticket has this ID.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: ticket not found
+    BodyTooLarge:
+      description: The request body is over 1 MB.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: request body must be at most 1 MB
+    RateLimited:
+      description: A rate limit or the shared triage quota was reached.
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: too many requests, please try again later
+    InternalError:
+      description: >-
+        Unexpected failure. The message names the operation, never the cause.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: failed to list tickets
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    TicketStatus:
+      type: string
+      enum: [open, in_progress, resolved]
+
+    Priority:
+      type: string
+      enum: [low, medium, high, critical]
+
+    CreateTicketRequest:
+      type: object
+      required: [title, description]
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: Unable to access my account
+        description:
+          type: string
+          minLength: 1
+          maxLength: 5000
+          example: The password reset email never arrives.
+
+    UpdateStatusRequest:
+      type: object
+      required: [status]
+      additionalProperties: false
+      properties:
+        status:
+          $ref: "#/components/schemas/TicketStatus"
+
+    Ticket:
+      type: object
+      required:
+        - id
+        - title
+        - description
+        - status
+        - latest_triage_category
+        - latest_triage_priority
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        status:
+          $ref: "#/components/schemas/TicketStatus"
+        latest_triage_category:
+          type: string
+          nullable: true
+          description: Null until the ticket is analyzed.
+        latest_triage_priority:
+          type: string
+          nullable: true
+          description: low, medium, high or critical. Null until analyzed.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    TicketList:
+      type: object
+      required: [items, page, limit, total, total_pages, total_unfiltered]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Ticket"
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+          description: Tickets that match the filters, across all pages.
+        total_pages:
+          type: integer
+        total_unfiltered:
+          type: integer
+          description: Every ticket, ignoring the filters.
+
+    Triage:
+      type: object
+      required:
+        - id
+        - ticket_id
+        - category
+        - priority
+        - sentiment
+        - suggested_team
+        - summary
+        - suggested_action
+        - confidence
+        - model
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        ticket_id:
+          type: string
+          format: uuid
+        category:
+          type: string
+          maxLength: 50
+        priority:
+          $ref: "#/components/schemas/Priority"
+        sentiment:
+          type: string
+          enum: [positive, neutral, negative, frustrated]
+        suggested_team:
+          type: string
+          maxLength: 100
+        summary:
+          type: string
+        suggested_action:
+          type: string
+        confidence:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+        model:
+          type: string
+          description: OpenAI model that produced the analysis.
+        created_at:
+          type: string
+          format: date-time
+
+    DashboardStats:
+      type: object
+      required: [open_tickets, high_priority, ai_analyzed]
+      properties:
+        open_tickets:
+          type: integer
+          description: Tickets with status open.
+        high_priority:
+          type: integer
+          description: Unresolved tickets whose latest triage is high or critical.
+        ai_analyzed:
+          type: integer
+          description: Tickets with at least one analysis.
