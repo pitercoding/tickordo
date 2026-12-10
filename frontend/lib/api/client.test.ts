@@ -36,6 +36,31 @@ describe("apiClient", () => {
             );
         });
 
+        it("prefers API_INTERNAL_URL on the server", async () => {
+            vi.stubEnv("API_INTERNAL_URL", "http://backend:8080/");
+            const { apiClient } = await loadClient("http://localhost:8080");
+            fetchMock.mockResolvedValue(jsonResponse([]));
+
+            await apiClient("/tickets");
+
+            expect(fetchMock.mock.calls[0][0]).toBe(
+                "http://backend:8080/tickets",
+            );
+        });
+
+        it("ignores API_INTERNAL_URL in the browser", async () => {
+            vi.stubGlobal("window", {});
+            vi.stubEnv("API_INTERNAL_URL", "http://backend:8080");
+            const { apiClient } = await loadClient("http://localhost:8080");
+            fetchMock.mockResolvedValue(jsonResponse([]));
+
+            await apiClient("/tickets");
+
+            expect(fetchMock.mock.calls[0][0]).toBe(
+                "http://localhost:8080/tickets",
+            );
+        });
+
         it.each([
             ["unset", undefined],
             ["empty", ""],
