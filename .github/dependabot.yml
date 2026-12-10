@@ -52,6 +52,10 @@ updates:
       # Runtime major upgrades are planned changes: Node.js must match CI.
       - dependency-name: node
         update-types: [version-update:semver-major]
+      # The Go image follows the version declared in backend/go.mod.
+      - dependency-name: golang
+        update-types:
+          [version-update:semver-major, version-update:semver-minor]
 
   - package-ecosystem: docker-compose
     directory: /

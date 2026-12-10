@@ -40,7 +40,7 @@ type failFirstTransport struct {
 func (f *failFirstTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if f.failed.CompareAndSwap(false, true) {
 		if req.Body != nil {
-			req.Body.Close()
+			_ = req.Body.Close()
 		}
 
 		return nil, errors.New("simulated connection reset")
@@ -95,7 +95,7 @@ func respondError(status int, headers map[string]string) http.HandlerFunc {
 
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
-		w.Write([]byte(`{"error":{"message":"test error","type":"test_error","code":null,"param":null}}`))
+		_, _ = w.Write([]byte(`{"error":{"message":"test error","type":"test_error","code":null,"param":null}}`))
 	}
 }
 
@@ -254,7 +254,7 @@ func TestOpenAIClient_StopsAtContextDeadline(t *testing.T) {
 		// The server notices a closed connection only after the body is
 		// read, so drain it before holding the request until the client
 		// gives up; the fallback only keeps a broken test from hanging.
-		io.Copy(io.Discard, r.Body)
+		_, _ = io.Copy(io.Discard, r.Body)
 
 		select {
 		case <-r.Context().Done():
