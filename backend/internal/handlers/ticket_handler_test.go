@@ -947,7 +947,7 @@ func TestTicketHandlerDashboardLists_ReturnJSONArrays(t *testing.T) {
 }
 
 func TestTicketHandlerList_ParsesQuery(t *testing.T) {
-	defaults := models.TicketListParams{Page: 1, Limit: 10, Sort: models.SortNewest}
+	defaults := models.TicketListParams{Page: 1, Limit: 10, Sort: models.SortPriority}
 
 	tests := []struct {
 		name   string

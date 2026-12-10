@@ -1,5 +1,8 @@
 import { getDashboardStats } from "@/lib/api/dashboard";
 
+const gridClass = "grid grid-cols-2 gap-3 lg:grid-cols-4";
+const tileClass = "rounded-xl border border-slate-200 border-t-4 bg-white px-4 py-3 shadow-sm";
+
 export async function DashboardStatsCards() {
     let stats;
 
@@ -18,32 +21,21 @@ export async function DashboardStatsCards() {
     }
 
     const cards = [
-        {
-            label: "Open tickets",
-            value: stats.open_tickets,
-        },
-        {
-            label: "High priority",
-            value: stats.high_priority,
-        },
-        {
-            label: "AI analyzed",
-            value: stats.ai_analyzed,
-        },
+        { label: "Open tickets", value: stats.open_tickets, accent: "border-t-blue-700" },
+        { label: "In progress", value: stats.in_progress_tickets, accent: "border-t-violet-700" },
+        { label: "High priority", value: stats.high_priority, accent: "border-t-red-700" },
+        { label: "AI analyzed", value: stats.ai_analyzed, accent: "border-t-slate-500" },
     ];
 
     return (
-        <section className="grid gap-4 sm:grid-cols-3">
+        <section className={gridClass}>
             {cards.map((card) => (
-                <div
-                    key={card.label}
-                    className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
-                >
-                    <p className="text-sm font-medium text-slate-500">
+                <div key={card.label} className={`${tileClass} ${card.accent}`}>
+                    <p className="text-sm font-medium text-slate-600">
                         {card.label}
                     </p>
 
-                    <p className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">
+                    <p className="mt-1 text-3xl font-semibold tabular-nums tracking-tight text-slate-900">
                         {card.value}
                     </p>
                 </div>
@@ -54,17 +46,11 @@ export async function DashboardStatsCards() {
 
 export function DashboardStatsSkeleton() {
     return (
-        <section
-            className="grid gap-4 sm:grid-cols-3"
-            aria-label="Loading dashboard statistics"
-        >
-            {["open", "priority", "analyzed"].map((item) => (
-                <div
-                    key={item}
-                    className="animate-pulse rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
-                >
-                    <div className="h-4 w-28 rounded bg-slate-200" />
-                    <div className="mt-3 h-9 w-16 rounded bg-slate-200" />
+        <section className={gridClass} aria-label="Loading dashboard statistics">
+            {["open", "progress", "priority", "analyzed"].map((item) => (
+                <div key={item} className={`${tileClass} animate-pulse`}>
+                    <div className="h-4 w-24 rounded bg-slate-200" />
+                    <div className="mt-2 h-9 w-12 rounded bg-slate-200" />
                 </div>
             ))}
         </section>

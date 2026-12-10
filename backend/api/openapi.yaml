@@ -78,8 +78,11 @@ paths:
           in: query
           schema:
             type: string
-            enum: [newest, oldest, title-asc, title-desc]
-            default: newest
+            enum: [priority, newest, oldest, title-asc, title-desc]
+            default: priority
+          description: >-
+            `priority` lists unresolved tickets first, from critical to not
+            analyzed, newest first within each group.
         - name: status
           in: query
           schema:
@@ -568,11 +571,14 @@ components:
 
     DashboardStats:
       type: object
-      required: [open_tickets, high_priority, ai_analyzed]
+      required: [open_tickets, in_progress_tickets, high_priority, ai_analyzed]
       properties:
         open_tickets:
           type: integer
           description: Tickets with status open.
+        in_progress_tickets:
+          type: integer
+          description: Tickets with status in_progress.
         high_priority:
           type: integer
           description: Unresolved tickets whose latest triage is high or critical.

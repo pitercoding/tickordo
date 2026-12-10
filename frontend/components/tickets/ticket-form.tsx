@@ -82,7 +82,7 @@ export function TicketForm() {
                     required
                     disabled={isSubmitting}
                     placeholder="e.g. Unable to access my account"
-                    className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200 disabled:bg-slate-50 aria-invalid:border-red-500"
+                    className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-blue-700 focus:ring-2 focus:ring-blue-200 disabled:bg-slate-50 aria-invalid:border-red-500"
                 />
             </div>
 
@@ -106,7 +106,7 @@ export function TicketForm() {
                     rows={6}
                     disabled={isSubmitting}
                     placeholder="Describe the problem and what you have already tried..."
-                    className="w-full resize-y rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200 disabled:bg-slate-50 aria-invalid:border-red-500"
+                    className="w-full resize-y rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-blue-700 focus:ring-2 focus:ring-blue-200 disabled:bg-slate-50 aria-invalid:border-red-500"
                 />
             </div>
 
@@ -129,7 +129,7 @@ export function TicketForm() {
                 <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                     {isSubmitting ? "Creating..." : "Create ticket"}
                 </button>

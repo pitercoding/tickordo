@@ -13,13 +13,13 @@ export default function NewTicketPage() {
             <div className="mx-auto max-w-3xl">
                 <Link
                     href="/"
-                    className="text-sm font-medium text-slate-500 transition hover:text-slate-900"
+                    className="text-sm font-medium text-slate-600 transition hover:text-slate-900"
                 >
                     ← Back to dashboard
                 </Link>
 
                 <div className="mb-8 mt-8">
-                    <p className="text-sm font-medium text-slate-500">
+                    <p className="text-sm font-medium text-slate-600">
                         TICKORDO / TICKETS
                     </p>
 

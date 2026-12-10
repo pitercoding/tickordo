@@ -23,6 +23,7 @@ func (r *DashboardRepository) GetStats(
 ) (*models.DashboardStats, error) {
 	// Compute every counter in a single round trip:
 	//   - open_tickets: tickets waiting for work.
+	//   - in_progress_tickets: tickets being worked on.
 	//   - high_priority: unresolved tickets whose latest triage is high or critical.
 	//   - ai_analyzed: tickets with at least one triage.
 	query := `
@@ -32,6 +33,11 @@ func (r *DashboardRepository) GetStats(
 				FROM tickets
 				WHERE status = 'open'
 			) AS open_tickets,
+			(
+				SELECT COUNT(*)
+				FROM tickets
+				WHERE status = 'in_progress'
+			) AS in_progress_tickets,
 			(
 				SELECT COUNT(*)
 				FROM (
@@ -55,6 +61,7 @@ func (r *DashboardRepository) GetStats(
 
 	err := r.db.QueryRow(ctx, query).Scan(
 		&stats.OpenTickets,
+		&stats.InProgressTickets,
 		&stats.HighPriority,
 		&stats.AIAnalyzed,
 	)
