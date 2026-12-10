@@ -8,7 +8,7 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/api ./cmd/api
 
-FROM alpine:3.22
+FROM alpine:3.25
 RUN adduser -D -H -u 10001 app
 COPY --from=build /out/api /usr/local/bin/api
 USER app
