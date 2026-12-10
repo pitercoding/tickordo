@@ -1,7 +1,7 @@
 # API image for local use with Docker Compose.
 # Production on Render builds from source and does not use this file.
 
-FROM golang:1.26.2-alpine AS build
+FROM golang:1.27.0-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
