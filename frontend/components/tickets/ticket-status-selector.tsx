@@ -7,17 +7,15 @@ import {
     updateTicketStatus,
     type TicketStatus,
 } from "@/lib/api/tickets";
+import { STATUS_LABELS } from "@/components/ui/badges";
+import { CardTitle } from "@/components/ui/card";
 
 type TicketStatusSelectorProps = {
     ticketId: string;
     initialStatus: TicketStatus;
 };
 
-const statusOptions: { value: TicketStatus; label: string }[] = [
-    { value: "open", label: "Open" },
-    { value: "in_progress", label: "In progress" },
-    { value: "resolved", label: "Resolved" },
-];
+const statuses: TicketStatus[] = ["open", "in_progress", "resolved"];
 
 export default function TicketStatusSelector({
     ticketId,
@@ -68,13 +66,11 @@ export default function TicketStatusSelector({
 
     return (
         <div>
-            <h2 className="text-sm font-medium text-slate-500">
-                Status
-            </h2>
+            <CardTitle>Status</CardTitle>
 
             <form
                 onSubmit={handleSubmit}
-                className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center"
+                className="mt-3 flex flex-col gap-2"
             >
                 <label htmlFor="ticket-status" className="sr-only">
                     Select ticket status
@@ -91,11 +87,11 @@ export default function TicketStatusSelector({
                         setError("");
                     }}
                     disabled={isSaving}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-200 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                    {statusOptions.map((option) => (
-                        <option key={option.value} value={option.value}>
-                            {option.label}
+                    {statuses.map((status) => (
+                        <option key={status} value={status}>
+                            {STATUS_LABELS[status]}
                         </option>
                     ))}
                 </select>
@@ -103,7 +99,7 @@ export default function TicketStatusSelector({
                 <button
                     type="submit"
                     disabled={isSaving || selectedStatus === currentStatus}
-                    className="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                     {isSaving ? "Saving..." : "Save status"}
                 </button>

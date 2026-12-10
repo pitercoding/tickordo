@@ -8,13 +8,13 @@ export default function TicketNotFound() {
                     Ticket not found
                 </h1>
 
-                <p className="mt-2 text-sm text-slate-500">
+                <p className="mt-2 text-sm text-slate-600">
                     This ticket doesn&apos;t exist or may have been removed.
                 </p>
 
                 <Link
                     href="/"
-                    className="mt-6 inline-flex rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-700"
+                    className="mt-6 inline-flex rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800"
                 >
                     Back to dashboard
                 </Link>

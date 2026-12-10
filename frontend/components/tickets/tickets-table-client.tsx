@@ -3,7 +3,14 @@
 import { useEffect, useOptimistic, useRef, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { TicketList, TicketStatus } from "@/lib/api/tickets";
+import type { TicketList } from "@/lib/api/tickets";
+import {
+    PriorityBadge,
+    priorityStyle,
+    STATUS_LABELS,
+    StatusBadge,
+} from "@/components/ui/badges";
+import { TicketAge } from "@/components/ui/ticket-age";
 import {
     DEFAULT_TICKET_QUERY,
     MAX_SEARCH_LENGTH,
@@ -20,17 +27,11 @@ type TicketsTableClientProps = {
 // Wait for a pause in typing before searching.
 const SEARCH_DELAY_MS = 300;
 
-const statusLabels: Record<TicketStatus, string> = {
-    open: "Open",
-    in_progress: "In progress",
-    resolved: "Resolved",
-};
-
 const statusOptions: { value: TicketQuery["status"]; label: string }[] = [
-    { value: "", label: "All statuses" },
-    { value: "open", label: statusLabels.open },
-    { value: "in_progress", label: statusLabels.in_progress },
-    { value: "resolved", label: statusLabels.resolved },
+    { value: "", label: "All" },
+    { value: "open", label: STATUS_LABELS.open },
+    { value: "in_progress", label: STATUS_LABELS.in_progress },
+    { value: "resolved", label: STATUS_LABELS.resolved },
 ];
 
 const priorityOptions: { value: TicketQuery["priority"]; label: string }[] = [
@@ -41,52 +42,19 @@ const priorityOptions: { value: TicketQuery["priority"]; label: string }[] = [
     { value: "critical", label: "Critical" },
 ];
 
-// Badge colors for the priorities the AI analyzer can return.
-const priorityStyles: Record<string, string> = {
-    low: "bg-slate-100 text-slate-700",
-    medium: "bg-blue-100 text-blue-700",
-    high: "bg-amber-100 text-amber-800",
-    critical: "bg-red-100 text-red-700",
-};
-
 const sortOptions: { value: TicketQuery["sort"]; label: string }[] = [
+    { value: "priority", label: "Highest priority" },
     { value: "newest", label: "Newest first" },
     { value: "oldest", label: "Oldest first" },
     { value: "title-asc", label: "Title A–Z" },
     { value: "title-desc", label: "Title Z–A" },
 ];
 
-function StatusBadge({ status }: { status: TicketStatus }) {
-    return (
-        <span className="whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
-            {statusLabels[status]}
-        </span>
-    );
-}
+const selectClass =
+    "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-200 sm:min-w-40";
 
-function PriorityBadge({ priority }: { priority: string | null }) {
-    if (!priority) {
-        return <NotAnalyzed />;
-    }
-
-    return (
-        <span
-            className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize ${
-                priorityStyles[priority] ?? priorityStyles.low
-            }`}
-        >
-            {priority}
-        </span>
-    );
-}
-
-function NotAnalyzed() {
-    return (
-        <span className="whitespace-nowrap text-xs text-slate-500">
-            Not analyzed
-        </span>
-    );
-}
+const headerClass =
+    "px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-600";
 
 export default function TicketsTableClient({
     list,
@@ -182,37 +150,8 @@ export default function TicketsTableClient({
                         defaultValue={query.q}
                         maxLength={MAX_SEARCH_LENGTH}
                         onChange={handleSearchChange}
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none placeholder:text-slate-500 focus:border-slate-500 focus:ring-2 focus:ring-slate-200"
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none placeholder:text-slate-600 focus:border-blue-700 focus:ring-2 focus:ring-blue-200"
                     />
-                </div>
-
-                <div>
-                    <label
-                        htmlFor="ticket-status-filter"
-                        className="sr-only"
-                    >
-                        Filter tickets by status
-                    </label>
-                    <select
-                        id="ticket-status-filter"
-                        value={selection.status}
-                        onChange={(event) =>
-                            select({
-                                status: event.target
-                                    .value as TicketQuery["status"],
-                            })
-                        }
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-200 sm:min-w-44"
-                    >
-                        {statusOptions.map((option) => (
-                            <option
-                                key={option.value}
-                                value={option.value}
-                            >
-                                {option.label}
-                            </option>
-                        ))}
-                    </select>
                 </div>
 
                 <div>
@@ -231,7 +170,7 @@ export default function TicketsTableClient({
                                     .value as TicketQuery["priority"],
                             })
                         }
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-200 sm:min-w-44"
+                        className={selectClass}
                     >
                         {priorityOptions.map((option) => (
                             <option
@@ -257,7 +196,7 @@ export default function TicketsTableClient({
                         onChange={(event) =>
                             select({ category: event.target.value })
                         }
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-200 sm:min-w-44"
+                        className={selectClass}
                     >
                         <option value="">All categories</option>
                         {categoryOptions.map((category) => (
@@ -283,7 +222,7 @@ export default function TicketsTableClient({
                                 sort: event.target.value as TicketQuery["sort"],
                             })
                         }
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-200 sm:min-w-44"
+                        className={selectClass}
                     >
                         {sortOptions.map((option) => (
                             <option
@@ -298,6 +237,28 @@ export default function TicketsTableClient({
             </div>
 
             <div
+                role="group"
+                aria-label="Filter tickets by status"
+                className="flex flex-wrap gap-2"
+            >
+                {statusOptions.map((option) => (
+                    <button
+                        key={option.value}
+                        type="button"
+                        aria-pressed={selection.status === option.value}
+                        onClick={() => select({ status: option.value })}
+                        className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition ${
+                            selection.status === option.value
+                                ? "border-slate-900 bg-slate-900 text-white"
+                                : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                        }`}
+                    >
+                        {option.label}
+                    </button>
+                ))}
+            </div>
+
+            <div
                 aria-busy={isPending}
                 className={isPending ? "opacity-60 transition-opacity" : ""}
             >
@@ -309,13 +270,13 @@ export default function TicketsTableClient({
                             <p className="text-sm font-medium text-slate-900">
                                 No tickets found
                             </p>
-                            <p className="mt-1 text-sm text-slate-500">
+                            <p className="mt-1 text-sm text-slate-600">
                                 Try changing your search or filters.
                             </p>
                             <button
                                 type="button"
                                 onClick={clearFilters}
-                                className="mt-4 text-sm font-medium text-blue-700 transition hover:text-blue-800"
+                                className="mt-4 text-sm font-semibold text-blue-700 transition hover:text-blue-800"
                             >
                                 Clear filters
                             </button>
@@ -325,7 +286,7 @@ export default function TicketsTableClient({
                             <p className="text-sm font-medium text-slate-900">
                                 No tickets yet
                             </p>
-                            <p className="mt-1 text-sm text-slate-500">
+                            <p className="mt-1 text-sm text-slate-600">
                                 Create a ticket to start triaging requests.
                             </p>
                         </>
@@ -334,66 +295,67 @@ export default function TicketsTableClient({
             ) : (
                 // Narrow screens stack the other columns under the title, so
                 // the table never needs to scroll sideways.
-                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                     <table className="w-full table-fixed">
                         <thead className="border-b border-slate-200 bg-slate-50">
                             <tr>
-                                <th scope="col" className="px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-slate-500 lg:w-72">
+                                <th scope="col" className={headerClass}>
                                     Ticket
                                 </th>
-                                <th scope="col" className="hidden px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-slate-500 lg:table-cell">
-                                    Description
+                                <th scope="col" className={`hidden w-32 md:table-cell ${headerClass}`}>
+                                    Priority
                                 </th>
-                                <th scope="col" className="hidden w-36 px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-slate-500 md:table-cell">
+                                <th scope="col" className={`hidden w-36 md:table-cell ${headerClass}`}>
                                     Status
                                 </th>
-                                <th scope="col" className="hidden w-40 px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-slate-500 md:table-cell">
+                                <th scope="col" className={`hidden w-36 md:table-cell lg:w-56 ${headerClass}`}>
                                     Category
                                 </th>
-                                <th scope="col" className="hidden w-36 px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-slate-500 md:table-cell">
-                                    Priority
+                                <th scope="col" className={`hidden w-28 md:table-cell ${headerClass}`}>
+                                    Created
                                 </th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100">
+                        <tbody className="divide-y divide-slate-200">
                             {items.map((ticket) => (
                                 <tr
                                     key={ticket.id}
-                                    className="transition hover:bg-slate-50"
+                                    className={`transition ${
+                                        ticket.latest_triage_priority === "critical"
+                                            ? "bg-red-50/60 hover:bg-red-50"
+                                            : "hover:bg-slate-50"
+                                    }`}
                                 >
-                                    <td className="px-5 py-4">
+                                    <td className={`border-l-4 px-4 py-3 ${priorityStyle(ticket.latest_triage_priority).left}`}>
                                         <Link
                                             href={`/tickets/${ticket.id}`}
-                                            className="line-clamp-3 text-sm font-medium text-slate-900 transition hover:text-blue-700"
+                                            className="line-clamp-3 text-sm font-semibold text-slate-900 transition hover:text-blue-700"
                                         >
                                             {ticket.title}
                                         </Link>
-                                        <p className="mt-1 text-xs text-slate-500">
-                                            {ticket.id}
+                                        <p className="mt-0.5 text-xs text-slate-600">
+                                            #{ticket.id.slice(0, 8)}
                                         </p>
-                                        <div className="mt-2 flex flex-wrap items-center gap-2 md:hidden">
-                                            <StatusBadge status={ticket.status} />
+                                        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600 md:hidden">
                                             <PriorityBadge priority={ticket.latest_triage_priority} />
+                                            <StatusBadge status={ticket.status} />
                                             {ticket.latest_triage_category && (
-                                                <span className="text-xs text-slate-600">
-                                                    {ticket.latest_triage_category}
-                                                </span>
+                                                <span>{ticket.latest_triage_category}</span>
                                             )}
+                                            <TicketAge createdAt={ticket.created_at} />
                                         </div>
                                     </td>
-                                    <td className="hidden px-5 py-4 text-sm text-slate-600 lg:table-cell">
-                                        <p className="line-clamp-2">
-                                            {ticket.description}
-                                        </p>
+                                    <td className="hidden px-4 py-3 md:table-cell">
+                                        <PriorityBadge priority={ticket.latest_triage_priority} />
                                     </td>
-                                    <td className="hidden px-5 py-4 md:table-cell">
+                                    <td className="hidden px-4 py-3 md:table-cell">
                                         <StatusBadge status={ticket.status} />
                                     </td>
-                                    <td className="hidden px-5 py-4 text-sm text-slate-600 md:table-cell">
-                                        {ticket.latest_triage_category ?? <NotAnalyzed />}
+                                    <td className="hidden px-4 py-3 text-sm text-slate-700 md:table-cell">
+                                        {ticket.latest_triage_category ?? "—"}
                                     </td>
-                                    <td className="hidden px-5 py-4 md:table-cell">
-                                        <PriorityBadge priority={ticket.latest_triage_priority} />
+                                    <td className="hidden px-4 py-3 text-sm tabular-nums text-slate-600 md:table-cell">
+                                        <TicketAge createdAt={ticket.created_at} />
                                     </td>
                                 </tr>
                             ))}
@@ -405,7 +367,7 @@ export default function TicketsTableClient({
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p
-                    className="text-xs text-slate-500"
+                    className="text-xs text-slate-600"
                     aria-live="polite"
                 >
                     Showing {firstTicketNumber}–{lastTicketNumber} of{" "}
@@ -424,7 +386,7 @@ export default function TicketsTableClient({
                                 select({ page: currentPage - 1 }, "push")
                             }
                             disabled={isPending || currentPage === 1}
-                            className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             Previous
                         </button>
@@ -439,7 +401,7 @@ export default function TicketsTableClient({
                                 select({ page: currentPage + 1 }, "push")
                             }
                             disabled={isPending || currentPage === totalPages}
-                            className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             Next
                         </button>

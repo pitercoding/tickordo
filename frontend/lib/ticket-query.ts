@@ -3,7 +3,7 @@
 
 export const STATUSES = ["open", "in_progress", "resolved"] as const;
 export const PRIORITIES = ["low", "medium", "high", "critical"] as const;
-export const SORTS = ["newest", "oldest", "title-asc", "title-desc"] as const;
+export const SORTS = ["priority", "newest", "oldest", "title-asc", "title-desc"] as const;
 
 export type TicketQuery = {
     page: number;
@@ -17,7 +17,7 @@ export type TicketQuery = {
 
 export const DEFAULT_TICKET_QUERY: TicketQuery = {
     page: 1,
-    sort: "newest",
+    sort: "priority",
     status: "",
     priority: "",
     category: "",
@@ -51,7 +51,7 @@ export function parseTicketQuery(searchParams: SearchParams): TicketQuery {
 
     return {
         page: Number.isInteger(page) && page >= 1 && page <= MAX_PAGE ? page : 1,
-        sort: oneOf(read("sort"), SORTS) ?? "newest",
+        sort: oneOf(read("sort"), SORTS) ?? "priority",
         status: oneOf(read("status"), STATUSES) ?? "",
         priority: oneOf(read("priority"), PRIORITIES) ?? "",
         category: read("category").slice(0, MAX_CATEGORY_LENGTH),

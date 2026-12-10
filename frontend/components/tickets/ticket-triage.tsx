@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { PriorityBadge } from "@/components/ui/badges";
+import { Card, CardTitle } from "@/components/ui/card";
 import { LocalDateTime } from "@/components/ui/local-date-time";
 import { ApiError } from "@/lib/api/client";
 import {
@@ -11,6 +14,10 @@ import {
 
 type TicketTriageProps = {
     ticketId: string;
+    // Server-rendered cards placed around the analysis.
+    description: ReactNode;
+    status: ReactNode;
+    dates: ReactNode;
 };
 
 function getTriageErrorMessage(
@@ -26,7 +33,11 @@ function getTriageErrorMessage(
 
 export default function TicketTriagePanel({
     ticketId,
+    description,
+    status,
+    dates,
 }: TicketTriageProps) {
+    const router = useRouter();
     const [triages, setTriages] = useState<TicketTriageResult[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -86,6 +97,9 @@ export default function TicketTriagePanel({
                 result,
                 ...currentTriages.filter((item) => item.id !== result.id),
             ]);
+
+            // The page header shows the priority of the latest analysis.
+            router.refresh();
         } catch (err) {
             setError(
                 getTriageErrorMessage(
@@ -98,219 +112,192 @@ export default function TicketTriagePanel({
         }
     }
 
-    return (
-        <section className="mt-8 rounded-xl border border-slate-200 bg-white p-6">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                    <p className="text-sm font-medium text-indigo-600">
-                        AI-POWERED TRIAGE
-                    </p>
-                    <h2 className="mt-1 text-xl font-semibold text-slate-900">
-                        Ticket analysis
-                    </h2>
-                    <p className="mt-2 text-sm text-slate-500">
-                        Analyze the ticket to get a suggested category,
-                        priority, and next action.
-                    </p>
-                </div>
+    const analyzeButton = (
+        <button
+            type="button"
+            onClick={handleAnalyze}
+            disabled={isLoading || isAnalyzing}
+            className="inline-flex items-center justify-center rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+            {isAnalyzing
+                ? "Analyzing..."
+                : triage
+                    ? "Analyze again"
+                    : "Analyze with AI"}
+        </button>
+    );
 
-                <button
-                    type="button"
-                    onClick={handleAnalyze}
-                    disabled={isLoading || isAnalyzing}
-                    className="inline-flex shrink-0 items-center justify-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                    {isAnalyzing
-                        ? "Analyzing..."
-                        : triage
-                            ? "Analyze again"
-                            : "Analyze with AI"}
-                </button>
+    const errorAlert = error && (
+        <div
+            role="alert"
+            className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+        >
+            {error}
+        </div>
+    );
+
+    return (
+        // The sidebar comes first, so on narrow screens it follows the header.
+        <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+            <div className="space-y-4 lg:order-2">
+                {status}
+
+                {triage && (
+                    <Card>
+                        <CardTitle>Triage</CardTitle>
+
+                        <dl className="mt-2 space-y-2 text-sm">
+                            <div className="flex items-center justify-between gap-3">
+                                <dt className="shrink-0 text-slate-600">Priority</dt>
+                                <dd>
+                                    <PriorityBadge priority={triage.priority} />
+                                </dd>
+                            </div>
+                            <Property label="Category">{triage.category}</Property>
+                            <Property label="Sentiment">
+                                <span className="capitalize">{triage.sentiment}</span>
+                            </Property>
+                            <Property label="Team">{triage.suggested_team}</Property>
+                            <Property label="Confidence">
+                                {Math.round(triage.confidence * 100)}%
+                            </Property>
+                        </dl>
+
+                        {/* Decorative: the percentage is listed above. */}
+                        <div aria-hidden="true" className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200">
+                            <div
+                                className="h-full bg-blue-700"
+                                style={{ width: `${Math.round(triage.confidence * 100)}%` }}
+                            />
+                        </div>
+
+                        <div className="mt-4 flex flex-col gap-3">
+                            {errorAlert}
+                            {analyzeButton}
+                        </div>
+                    </Card>
+                )}
+
+                {dates}
             </div>
 
-            {isLoading && (
-                <p className="mt-6 text-sm text-slate-500">
-                    Loading previous analysis...
-                </p>
-            )}
+            <div className="min-w-0 space-y-4">
+                {description}
 
-            {!isLoading && !triage && !error && (
-                <div className="mt-6 rounded-lg border border-dashed border-slate-300 p-5 text-center">
-                    <p className="text-sm text-slate-600">
-                        This ticket has not been analyzed yet.
-                    </p>
-                </div>
-            )}
+                <Card className={triage ? "border-blue-200 bg-blue-50/50" : ""}>
+                    <CardTitle>AI triage</CardTitle>
 
-            {error && (
-                <div
-                    role="alert"
-                    className="mt-6 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
-                >
-                    {error}
-                </div>
-            )}
-
-            {triage && (
-                <div className="mt-6 space-y-6 border-t border-slate-100 pt-6">
-                    <div className="grid gap-4 sm:grid-cols-3">
-                        <div className="rounded-lg bg-slate-50 p-4">
-                            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                                Category
-                            </p>
-                            <p className="mt-2 text-sm font-semibold text-slate-900">
-                                {triage.category}
-                            </p>
-                        </div>
-
-                        <div className="rounded-lg bg-slate-50 p-4">
-                            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                                Priority
-                            </p>
-                            <p className="mt-2 text-sm font-semibold capitalize text-slate-900">
-                                {triage.priority}
-                            </p>
-                        </div>
-
-                        <div className="rounded-lg bg-slate-50 p-4">
-                            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                                Sentiment
-                            </p>
-                            <p className="mt-2 text-sm font-semibold capitalize text-slate-900">
-                                {triage.sentiment}
-                            </p>
-                        </div>
-                    </div>
-
-                    <div>
-                        <h3 className="text-sm font-semibold text-slate-900">
-                            Suggested team
-                        </h3>
-                        <p className="mt-2 text-sm text-slate-700">
-                            {triage.suggested_team}
+                    {isLoading ? (
+                        <p className="mt-3 text-sm text-slate-600">
+                            Loading previous analysis...
                         </p>
-                    </div>
-
-                    <div>
-                        <h3 className="text-sm font-semibold text-slate-900">
-                            Summary
-                        </h3>
-                        <p className="mt-2 text-sm leading-7 text-slate-700">
-                            {triage.summary}
-                        </p>
-                    </div>
-
-                    <div>
-                        <h3 className="text-sm font-semibold text-slate-900">
-                            Suggested action
-                        </h3>
-                        <p className="mt-2 text-sm leading-7 text-slate-700">
-                            {triage.suggested_action}
-                        </p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-                        <div>
-                            <p className="text-xs text-slate-500">
-                                Model: {triage.model}
+                    ) : triage ? (
+                        <>
+                            <p className="mt-2 text-sm leading-7 text-slate-700">
+                                {triage.summary}
                             </p>
-                            <p className="mt-1 text-xs text-slate-500">
+
+                            <div className="mt-3 rounded-lg border-l-4 border-blue-700 bg-white px-4 py-3">
+                                <h3 className="text-sm font-semibold text-slate-900">
+                                    Suggested action
+                                </h3>
+                                <p className="mt-1 text-sm leading-6 text-slate-700">
+                                    {triage.suggested_action}
+                                </p>
+                            </div>
+
+                            <p className="mt-3 text-xs text-slate-600">
                                 Analyzed on{" "}
                                 <LocalDateTime value={triage.created_at} />
+                                {" · "}
+                                {triage.model}
                             </p>
-                        </div>
-
-                        <p className="text-sm font-medium text-slate-600">
-                            Confidence:{" "}
-                            {Math.round(triage.confidence * 100)}%
-                        </p>
-                    </div>
-                </div>
-            )}
-
-            {previousTriages.length > 0 && (
-                <div className="mt-8 border-t border-slate-200 pt-6">
-                    <h3 className="text-lg font-semibold text-slate-900">
-                        Previous analyses
-                    </h3>
-
-                    <p className="mt-1 text-sm text-slate-500">
-                        Review previous AI-generated results for this ticket.
-                    </p>
-
-                    <div className="mt-4 space-y-3">
-                        {previousTriages.map((item) => (
-                            <details
-                                key={item.id}
-                                className="rounded-lg border border-slate-200 p-4"
-                            >
-                                <summary className="cursor-pointer list-inside text-sm font-medium text-slate-800">
-                                    <span className="capitalize">
-                                        {item.priority}
-                                    </span>
-                                    {" · "}
-                                    {item.category}
-                                    <span className="mt-1 block text-xs font-normal text-slate-500">
-                                        <LocalDateTime value={item.created_at} />
-                                    </span>
-                                </summary>
-
-                                <div className="mt-4 space-y-4 border-t border-slate-100 pt-4">
-                                    <div>
-                                        <h4 className="text-sm font-semibold text-slate-900">
-                                            Summary
-                                        </h4>
-                                        <p className="mt-1 text-sm leading-6 text-slate-700">
-                                            {item.summary}
-                                        </p>
-                                    </div>
-
-                                    <div>
-                                        <h4 className="text-sm font-semibold text-slate-900">
-                                            Suggested action
-                                        </h4>
-                                        <p className="mt-1 text-sm leading-6 text-slate-700">
-                                            {item.suggested_action}
-                                        </p>
-                                    </div>
-
-                                    <div className="grid gap-3 text-sm sm:grid-cols-2">
-                                        <p className="text-slate-600">
-                                            <span className="font-medium text-slate-800">
-                                                Team:
-                                            </span>{" "}
-                                            {item.suggested_team}
-                                        </p>
-
-                                        <p className="text-slate-600">
-                                            <span className="font-medium text-slate-800">
-                                                Sentiment:
-                                            </span>{" "}
-                                            <span className="capitalize">
-                                                {item.sentiment}
-                                            </span>
-                                        </p>
-
-                                        <p className="text-slate-600">
-                                            <span className="font-medium text-slate-800">
-                                                Confidence:
-                                            </span>{" "}
-                                            {Math.round(item.confidence * 100)}%
-                                        </p>
-
-                                        <p className="text-slate-600">
-                                            <span className="font-medium text-slate-800">
-                                                Model:
-                                            </span>{" "}
-                                            {item.model}
-                                        </p>
-                                    </div>
+                        </>
+                    ) : (
+                        <div className="mt-3 flex flex-col items-center gap-3 rounded-xl border-2 border-dashed border-blue-200 bg-blue-50/50 p-6 text-center">
+                            {errorAlert}
+                            {/* A failed load does not mean there is no analysis. */}
+                            {!error && (
+                                <div>
+                                    <p className="font-semibold text-slate-900">
+                                        This ticket has not been analyzed yet
+                                    </p>
+                                    <p className="mt-1 text-sm text-slate-600">
+                                        Get a suggested category, priority and next action.
+                                    </p>
                                 </div>
-                            </details>
-                        ))}
-                    </div>
-                </div>
-            )}
-        </section>
+                            )}
+                            {analyzeButton}
+                        </div>
+                    )}
+                </Card>
+
+                {previousTriages.length > 0 && (
+                    <Card>
+                        <CardTitle>Previous analyses</CardTitle>
+
+                        <div className="mt-3 space-y-3">
+                            {previousTriages.map((item) => (
+                                <details
+                                    key={item.id}
+                                    className="rounded-lg border border-slate-200 p-3"
+                                >
+                                    <summary className="cursor-pointer list-inside text-sm font-medium text-slate-800">
+                                        <PriorityBadge priority={item.priority} />{" "}
+                                        {item.category}
+                                        <span className="mt-1 block text-xs font-normal text-slate-600">
+                                            <LocalDateTime value={item.created_at} />
+                                        </span>
+                                    </summary>
+
+                                    <div className="mt-3 space-y-3 border-t border-slate-100 pt-3 text-sm">
+                                        <div>
+                                            <h3 className="font-semibold text-slate-900">
+                                                Summary
+                                            </h3>
+                                            <p className="mt-1 leading-6 text-slate-700">
+                                                {item.summary}
+                                            </p>
+                                        </div>
+
+                                        <div>
+                                            <h3 className="font-semibold text-slate-900">
+                                                Suggested action
+                                            </h3>
+                                            <p className="mt-1 leading-6 text-slate-700">
+                                                {item.suggested_action}
+                                            </p>
+                                        </div>
+
+                                        <p className="text-xs text-slate-600">
+                                            Team: {item.suggested_team} · Sentiment:{" "}
+                                            {item.sentiment} · Confidence:{" "}
+                                            {Math.round(item.confidence * 100)}% · {item.model}
+                                        </p>
+                                    </div>
+                                </details>
+                            ))}
+                        </div>
+                    </Card>
+                )}
+            </div>
+        </div>
+    );
+}
+
+function Property({
+    label,
+    children,
+}: {
+    label: string;
+    children: ReactNode;
+}) {
+    return (
+        <div className="flex justify-between gap-3">
+            <dt className="shrink-0 text-slate-600">{label}</dt>
+            <dd className="min-w-0 text-right font-medium text-slate-800">
+                {children}
+            </dd>
+        </div>
     );
 }

@@ -115,6 +115,10 @@ func assertDashboardStats(t *testing.T, got *models.DashboardStats, want models.
 		t.Errorf("expected open_tickets %d, got %d", want.OpenTickets, got.OpenTickets)
 	}
 
+	if got.InProgressTickets != want.InProgressTickets {
+		t.Errorf("expected in_progress_tickets %d, got %d", want.InProgressTickets, got.InProgressTickets)
+	}
+
 	if got.HighPriority != want.HighPriority {
 		t.Errorf("expected high_priority %d, got %d", want.HighPriority, got.HighPriority)
 	}
@@ -154,7 +158,7 @@ func TestDashboardRepositoryGetStatsCountsOnlyOpenTickets(t *testing.T) {
 	}
 
 	// Without triages, nothing is high priority or AI analyzed.
-	assertDashboardStats(t, got, models.DashboardStats{OpenTickets: 2})
+	assertDashboardStats(t, got, models.DashboardStats{OpenTickets: 2, InProgressTickets: 1})
 }
 
 func TestDashboardRepositoryGetStatsCountsPriorityAndAnalyzedTickets(t *testing.T) {
@@ -189,7 +193,8 @@ func TestDashboardRepositoryGetStatsCountsPriorityAndAnalyzedTickets(t *testing.
 
 	assertDashboardStats(t, got, models.DashboardStats{
 		// Open critical, open medium, open low and open without triage.
-		OpenTickets: 4,
+		OpenTickets:       4,
+		InProgressTickets: 2,
 		// Only unresolved tickets with high or critical latest triage.
 		HighPriority: 2,
 		// Every ticket with a triage, including resolved ones.
@@ -236,7 +241,8 @@ func TestDashboardRepositoryGetStatsUsesLatestTriageWithoutDuplicates(t *testing
 
 	assertDashboardStats(t, got, models.DashboardStats{
 		// Triages never change the open count: escalated, downgraded, reanalyzed.
-		OpenTickets: 3,
+		OpenTickets:       3,
+		InProgressTickets: 1,
 		// Escalated and upgraded.
 		HighPriority: 2,
 		AIAnalyzed:   4,

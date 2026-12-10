@@ -73,6 +73,11 @@ func TestTicketRepositoryListFiltersAndSorts(t *testing.T) {
 		want   []string
 	}{
 		{
+			name:   "priority puts unresolved first, then critical to not analyzed",
+			params: models.TicketListParams{Sort: models.SortPriority},
+			want:   []string{"Charlie login", "bravo login", "delta_report", "Alpha 100% broken"},
+		},
+		{
 			name:   "newest first",
 			params: models.TicketListParams{Sort: models.SortNewest},
 			want:   []string{"delta_report", "Charlie login", "bravo login", "Alpha 100% broken"},

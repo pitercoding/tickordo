@@ -84,6 +84,16 @@ const ticketColumns = `
 // ticketOrderings maps each sort option to its ORDER BY clause. Only these
 // fixed strings reach the query. The id breaks ties, so pages never overlap.
 var ticketOrderings = map[models.TicketSort]string{
+	// false sorts before true, so resolved tickets come last.
+	models.SortPriority: `(t.status = 'resolved'),
+		CASE latest_triage.priority
+			WHEN 'critical' THEN 1
+			WHEN 'high' THEN 2
+			WHEN 'medium' THEN 3
+			WHEN 'low' THEN 4
+			ELSE 5
+		END,
+		t.created_at DESC, t.id DESC`,
 	models.SortNewest:    "t.created_at DESC, t.id DESC",
 	models.SortOldest:    "t.created_at ASC, t.id ASC",
 	models.SortTitleAsc:  "lower(t.title) ASC, t.id ASC",

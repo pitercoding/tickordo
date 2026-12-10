@@ -4,6 +4,9 @@ package models
 type TicketSort string
 
 const (
+	// SortPriority lists unresolved tickets first, from critical to not
+	// analyzed, newest first within each group.
+	SortPriority  TicketSort = "priority"
 	SortNewest    TicketSort = "newest"
 	SortOldest    TicketSort = "oldest"
 	SortTitleAsc  TicketSort = "title-asc"

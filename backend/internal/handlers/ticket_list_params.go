@@ -26,6 +26,7 @@ var (
 	ticketStatuses   = []string{"open", "in_progress", "resolved"}
 	ticketPriorities = []string{"low", "medium", "high", "critical"}
 	ticketSorts      = []models.TicketSort{
+		models.SortPriority,
 		models.SortNewest,
 		models.SortOldest,
 		models.SortTitleAsc,
@@ -40,7 +41,7 @@ func parseTicketListParams(query url.Values) (models.TicketListParams, error) {
 	params := models.TicketListParams{
 		Page:     1,
 		Limit:    defaultPageSize,
-		Sort:     models.SortNewest,
+		Sort:     models.SortPriority,
 		Status:   query.Get("status"),
 		Priority: query.Get("priority"),
 		Category: query.Get("category"),

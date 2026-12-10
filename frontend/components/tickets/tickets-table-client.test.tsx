@@ -64,7 +64,7 @@ describe("TicketsTableClient", () => {
         // Status and priority appear twice: CSS shows one per screen size.
         const row = link.closest("tr")!;
         expect(within(row).getAllByText("In progress")).toHaveLength(2);
-        expect(within(row).getAllByText("Not analyzed").length).toBeGreaterThan(0);
+        expect(within(row).getAllByText("Not analyzed")).toHaveLength(2);
     });
 
     it("tells an empty backlog apart from filters with no match", () => {
@@ -87,9 +87,10 @@ describe("TicketsTableClient", () => {
     it("returns to the first page when a filter changes", () => {
         renderTable({ page: 3, total_pages: 3 }, { page: 3 });
 
-        fireEvent.change(screen.getByLabelText("Filter tickets by status"), {
-            target: { value: "open" },
+        const filters = screen.getByRole("group", {
+            name: "Filter tickets by status",
         });
+        fireEvent.click(within(filters).getByRole("button", { name: "Open" }));
 
         expect(router.replace).toHaveBeenCalledWith("/?status=open", keepScroll);
     });

@@ -38,6 +38,13 @@ describe("parseTicketQuery", () => {
         },
     );
 
+    it("sorts by priority unless another order is chosen", () => {
+        expect(parseTicketQuery({}).sort).toBe("priority");
+        expect(toQueryString(parseTicketQuery({ sort: "newest" }))).toBe(
+            "?sort=newest",
+        );
+    });
+
     it("ignores unknown options", () => {
         expect(
             parseTicketQuery({ sort: "id", status: "closed", priority: "urgent" }),

@@ -31,9 +31,10 @@ func TestDashboardHandlerGetStats_ReturnsStats(t *testing.T) {
 	// JSON key would fail the test.
 	service := &fakeDashboardService{
 		stats: &models.DashboardStats{
-			OpenTickets:  7,
-			HighPriority: 3,
-			AIAnalyzed:   12,
+			OpenTickets:       7,
+			InProgressTickets: 5,
+			HighPriority:      3,
+			AIAnalyzed:        12,
 		},
 	}
 	handler := NewDashboardHandler(service)
@@ -44,9 +45,10 @@ func TestDashboardHandlerGetStats_ReturnsStats(t *testing.T) {
 
 	// encoding/json decodes every JSON number into float64.
 	assertJSONResponse(t, rec, http.StatusOK, map[string]any{
-		"open_tickets":  float64(7),
-		"high_priority": float64(3),
-		"ai_analyzed":   float64(12),
+		"open_tickets":        float64(7),
+		"in_progress_tickets": float64(5),
+		"high_priority":       float64(3),
+		"ai_analyzed":         float64(12),
 	})
 
 	if service.calls != 1 {
@@ -65,9 +67,10 @@ func TestDashboardHandlerGetStats_ReturnsZeroCounters(t *testing.T) {
 	rec := serve(t, handler.GetStats, req)
 
 	assertJSONResponse(t, rec, http.StatusOK, map[string]any{
-		"open_tickets":  float64(0),
-		"high_priority": float64(0),
-		"ai_analyzed":   float64(0),
+		"open_tickets":        float64(0),
+		"in_progress_tickets": float64(0),
+		"high_priority":       float64(0),
+		"ai_analyzed":         float64(0),
 	})
 
 	if service.calls != 1 {

@@ -12,13 +12,13 @@ export default function Error({
                     Something went wrong
                 </h1>
 
-                <p className="mt-2 text-sm text-slate-500">
+                <p className="mt-2 text-sm text-slate-600">
                     We couldn&apos;t load this page. Please try again.
                 </p>
 
                 <button
                     onClick={() => retry()}
-                    className="mt-6 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-700"
+                    className="mt-6 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800"
                 >
                     Try again
                 </button>
