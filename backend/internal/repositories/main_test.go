@@ -141,7 +141,7 @@ func resetSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	if err != nil {
 		return fmt.Errorf("failed to begin migration transaction: %w", err)
 	}
-	defer tx.Rollback(ctx)
+	defer func() { _ = tx.Rollback(ctx) }()
 
 	for _, file := range append(downFiles, upFiles...) {
 		content, err := os.ReadFile(file)

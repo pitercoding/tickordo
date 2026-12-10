@@ -3,14 +3,8 @@ name: Frontend CI
 on:
   push:
     branches: [main]
-    paths:
-      - "frontend/**"
-      - ".github/workflows/frontend-ci.yml"
   pull_request:
     branches: [main]
-    paths:
-      - "frontend/**"
-      - ".github/workflows/frontend-ci.yml"
 
 permissions:
   contents: read
@@ -37,6 +31,11 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      # Only what ships to production blocks the build. Dependabot covers the
+      # development tooling.
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
 
       - name: Run tests
         run: npm test

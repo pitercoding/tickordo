@@ -40,7 +40,7 @@ func TestLoad_CORSAllowedOrigin(t *testing.T) {
 			// even when the variable is then removed.
 			t.Setenv("CORS_ALLOWED_ORIGIN", tt.value)
 			if tt.unset {
-				os.Unsetenv("CORS_ALLOWED_ORIGIN")
+				_ = os.Unsetenv("CORS_ALLOWED_ORIGIN")
 			}
 
 			cfg, err := Load()
@@ -61,7 +61,7 @@ func unsetEnv(t *testing.T, key string) {
 	t.Helper()
 
 	t.Setenv(key, "")
-	os.Unsetenv(key)
+	_ = os.Unsetenv(key)
 }
 
 func TestLoad_AllVariablesSet(t *testing.T) {
@@ -130,7 +130,7 @@ func TestLoad_Port(t *testing.T) {
 
 			t.Setenv("PORT", tt.value)
 			if tt.unset {
-				os.Unsetenv("PORT")
+				_ = os.Unsetenv("PORT")
 			}
 
 			cfg, err := Load()
@@ -163,7 +163,7 @@ func TestLoad_OpenAIModel(t *testing.T) {
 
 			t.Setenv("OPENAI_MODEL", tt.value)
 			if tt.unset {
-				os.Unsetenv("OPENAI_MODEL")
+				_ = os.Unsetenv("OPENAI_MODEL")
 			}
 
 			cfg, err := Load()
@@ -196,7 +196,7 @@ func TestLoad_OpenAIReasoningEffort(t *testing.T) {
 
 			t.Setenv("OPENAI_REASONING_EFFORT", tt.value)
 			if tt.unset {
-				os.Unsetenv("OPENAI_REASONING_EFFORT")
+				_ = os.Unsetenv("OPENAI_REASONING_EFFORT")
 			}
 
 			cfg, err := Load()
@@ -490,7 +490,7 @@ func TestLoad_TrustedProxyCIDRs(t *testing.T) {
 
 			t.Setenv("TRUSTED_PROXY_CIDRS", tt.value)
 			if tt.unset {
-				os.Unsetenv("TRUSTED_PROXY_CIDRS")
+				_ = os.Unsetenv("TRUSTED_PROXY_CIDRS")
 			}
 
 			cfg, err := Load()

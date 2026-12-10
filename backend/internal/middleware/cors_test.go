@@ -44,7 +44,7 @@ type recordingHandler struct {
 func (h *recordingHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.called = true
 	w.WriteHeader(http.StatusCreated)
-	w.Write([]byte("next"))
+	_, _ = w.Write([]byte("next"))
 }
 
 func TestCORS_NonPreflightRequestReachesNextHandler(t *testing.T) {

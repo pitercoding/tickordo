@@ -278,7 +278,7 @@ func TestOpenAIAnalyzerAnalyze_NoUsageLogOnAPIError(t *testing.T) {
 			analyzer, _ := newTestAnalyzer(t, func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(status)
-				w.Write([]byte(`{"error": {"message": "simulated error", "type": "test_error"}}`))
+				_, _ = w.Write([]byte(`{"error": {"message": "simulated error", "type": "test_error"}}`))
 			})
 
 			if _, err := analyzer.Analyze(context.Background(), testTicket()); err == nil {

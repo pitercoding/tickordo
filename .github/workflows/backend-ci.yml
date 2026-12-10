@@ -3,16 +3,8 @@ name: Backend CI
 on:
   push:
     branches: [main]
-    paths:
-      - "backend/**"
-      - "migrations/**"
-      - ".github/workflows/backend-ci.yml"
   pull_request:
     branches: [main]
-    paths:
-      - "backend/**"
-      - "migrations/**"
-      - ".github/workflows/backend-ci.yml"
 
 permissions:
   contents: read
@@ -58,10 +50,19 @@ jobs:
           cache-dependency-path: backend/go.sum
 
       - name: Run tests
-        run: go test -count=1 ./...
+        run: go test -race -count=1 ./...
 
       - name: Vet
         run: go vet ./...
+
+      - name: Lint
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.16.0
+          working-directory: backend
+
+      - name: Check for known vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 
       - name: Build
         run: go build ./...

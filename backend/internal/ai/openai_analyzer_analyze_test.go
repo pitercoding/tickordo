@@ -137,7 +137,7 @@ func outputText(text string) map[string]any {
 func respondWith(body []byte) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write(body)
+		_, _ = w.Write(body)
 	}
 }
 
@@ -530,7 +530,7 @@ func TestOpenAIAnalyzerAnalyze_ReturnsAPIErrors(t *testing.T) {
 			analyzer, ts := newTestAnalyzer(t, func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(tt.status)
-				w.Write([]byte(`{"error": {"message": "simulated error", "type": "test_error"}}`))
+				_, _ = w.Write([]byte(`{"error": {"message": "simulated error", "type": "test_error"}}`))
 			})
 
 			got, err := analyzer.Analyze(context.Background(), testTicket())
@@ -569,7 +569,7 @@ func TestOpenAIAnalyzerAnalyze_StopsWhenContextIsCanceled(t *testing.T) {
 	analyzer, _ := newTestAnalyzer(t, func(w http.ResponseWriter, r *http.Request) {
 		// net/http only notices a client disconnect after the request body
 		// has been read, so drain it before waiting on r.Context().
-		io.Copy(io.Discard, r.Body)
+		_, _ = io.Copy(io.Discard, r.Body)
 		cancel()
 
 		select {

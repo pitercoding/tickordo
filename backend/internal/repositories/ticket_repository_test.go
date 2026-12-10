@@ -472,7 +472,7 @@ func TestTicketRepositoryListOrdersTicketsByCreatedAtDescending(t *testing.T) {
 	_, middlePos := findListedTicket(t, tickets, middle.ID)
 	_, oldestPos := findListedTicket(t, tickets, oldest.ID)
 
-	if !(newestPos < middlePos && middlePos < oldestPos) {
+	if newestPos >= middlePos || middlePos >= oldestPos {
 		t.Errorf(
 			"expected newest before middle before oldest, got positions newest=%d middle=%d oldest=%d",
 			newestPos, middlePos, oldestPos,
