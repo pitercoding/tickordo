@@ -1,0 +1,8 @@
+import type { MetadataRoute } from "next";
+
+import { SITE_URL } from "@/lib/site";
+
+// Only the dashboard is listed: ticket pages hold demo data and are noindex.
+export default function sitemap(): MetadataRoute.Sitemap {
+  return [{ url: SITE_URL }];
+}

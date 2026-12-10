@@ -10,6 +10,8 @@ import { LocalDateTime } from "@/components/ui/local-date-time";
 
 export const metadata: Metadata = {
     title: "Ticket details",
+    // Anyone can create tickets in this public demo, so keep them out of search.
+    robots: { index: false, follow: true },
 };
 
 type TicketDetailsPageProps = {

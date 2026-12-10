@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 
@@ -18,6 +19,11 @@ import {
 
 import { Greeting } from "@/components/dashboard/greeting";
 import type { SearchParams } from "@/lib/ticket-query";
+
+// Filtered and paginated URLs are views of the same page.
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+};
 
 type HomeProps = {
   searchParams: Promise<SearchParams>;

@@ -4,6 +4,7 @@ import { TicketForm } from "@/components/tickets/ticket-form";
 
 export const metadata: Metadata = {
     title: "New ticket",
+    alternates: { canonical: "/tickets/new" },
 };
 
 export default function NewTicketPage() {
