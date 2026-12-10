@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -14,6 +14,7 @@ import (
 	"github.com/pitercoding/tickordo/internal/config"
 	"github.com/pitercoding/tickordo/internal/database"
 	"github.com/pitercoding/tickordo/internal/handlers"
+	"github.com/pitercoding/tickordo/internal/logging"
 	"github.com/pitercoding/tickordo/internal/middleware"
 	"github.com/pitercoding/tickordo/internal/ratelimit"
 	"github.com/pitercoding/tickordo/internal/repositories"
@@ -31,15 +32,17 @@ const (
 )
 
 func main() {
+	slog.SetDefault(logging.New(os.Stdout))
+
 	// Load environment variables from the .env file.
 	if err := godotenv.Load("../.env"); err != nil {
-		log.Printf("warning: .env file not loaded: %v", err)
+		slog.Warn(".env file not loaded", "error", err)
 	}
 
 	// Load the application configuration and fail fast when it is incomplete.
 	cfg, err := config.Load()
 	if err != nil {
-		log.Fatalf("invalid configuration: %v", err)
+		fatal("invalid configuration", err)
 	}
 
 	// Bound the startup connection so an unreachable database cannot hang the app.
@@ -49,11 +52,11 @@ func main() {
 	// Connect to the PostgreSQL database.
 	db, err := database.Connect(connectCtx, cfg.DatabaseURL)
 	if err != nil {
-		log.Fatalf("failed to connect to database: %v", err)
+		fatal("failed to connect to database", err)
 	}
 	defer db.Close()
 
-	log.Println("Database connection established")
+	slog.Info("database connection established")
 
 	// Initialize the ticket repository.
 	ticketRepository := repositories.NewTicketRepository(db)
@@ -74,14 +77,14 @@ func main() {
 	// the lifetime of the process.
 	triageQuota, err := ratelimit.NewGlobal(cfg.TriageGlobalLimit, cfg.TriageGlobalWindow)
 	if err != nil {
-		log.Fatalf("failed to create triage global limiter: %v", err)
+		fatal("failed to create triage global limiter", err)
 	}
 
 	// Bound OpenAI usage: limit concurrent analyses and take from the
 	// global quota before each call.
 	limitedAnalyzer, err := services.NewLimitedAnalyzer(ticketAnalyzer, triageQuota, cfg.TriageMaxConcurrent)
 	if err != nil {
-		log.Fatalf("failed to create limited ticket analyzer: %v", err)
+		fatal("failed to create limited ticket analyzer", err)
 	}
 
 	// Initialize the ticket triage repository.
@@ -110,14 +113,14 @@ func main() {
 	// every request for the lifetime of the process.
 	createTicketLimiter, err := ratelimit.New(cfg.TicketsRateLimit, cfg.TicketsRateWindow)
 	if err != nil {
-		log.Fatalf("failed to create ticket rate limiter: %v", err)
+		fatal("failed to create ticket rate limiter", err)
 	}
 
 	// Create the triage limiter once as well. It is separate from the ticket
 	// creation limiter, so each route has its own quota per client.
 	triageLimiter, err := ratelimit.New(cfg.TriageRateLimit, cfg.TriageRateWindow)
 	if err != nil {
-		log.Fatalf("failed to create triage rate limiter: %v", err)
+		fatal("failed to create triage rate limiter", err)
 	}
 
 	// Create the HTTP router.
@@ -136,18 +139,22 @@ func main() {
 	)
 
 	// CORS wraps the router, so preflights are answered before reaching the
-	// rate limiter and 429 responses still carry the CORS headers.
-	//
+	// rate limiter and 429 responses still carry the CORS headers. Recover sits
+	// outside both, and RequestLog outside everything, so it sees the final status.
+	handler := middleware.RequestLog(middleware.Recover(middleware.CORS(cfg.CORSAllowedOrigin, mux)))
+
 	// Configure the HTTP server with timeouts so slow clients cannot hold
 	// connections open forever. WriteTimeout must stay above the OpenAI
 	// analyze timeout, otherwise triage responses would be cut off.
 	server := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           middleware.CORS(cfg.CORSAllowedOrigin, mux),
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      90 * time.Second,
 		IdleTimeout:       60 * time.Second,
+		// Errors from net/http itself use the same format.
+		ErrorLog: slog.NewLogLogger(slog.Default().Handler(), slog.LevelError),
 	}
 
 	// Stop the server gracefully on Ctrl+C or SIGTERM (e.g. docker stop).
@@ -158,16 +165,16 @@ func main() {
 	serverErr := make(chan error, 1)
 
 	go func() {
-		log.Printf("Tickordo API running on http://localhost:%s", cfg.Port)
+		slog.Info("Tickordo API running", "port", cfg.Port)
 		serverErr <- server.ListenAndServe()
 	}()
 
 	select {
 	case err := <-serverErr:
 		// ListenAndServe only returns here on failure (e.g. port already in use).
-		log.Fatalf("server failed: %v", err)
+		fatal("server failed", err)
 	case <-ctx.Done():
-		log.Println("shutting down server...")
+		slog.Info("shutting down server")
 	}
 
 	// Give in-flight requests (including OpenAI triage calls) time to finish.
@@ -175,9 +182,15 @@ func main() {
 	defer cancelShutdown()
 
 	if err := server.Shutdown(shutdownCtx); err != nil {
-		log.Printf("server shutdown failed: %v", err)
+		slog.Error("server shutdown failed", "error", err)
 		return
 	}
 
-	log.Println("server stopped")
+	slog.Info("server stopped")
+}
+
+// fatal logs an error that makes the server unable to run, then exits.
+func fatal(message string, err error) {
+	slog.Error(message, "error", err)
+	os.Exit(1)
 }

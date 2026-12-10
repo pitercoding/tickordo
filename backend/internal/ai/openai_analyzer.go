@@ -4,8 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
-	"strconv"
+	"log/slog"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -163,7 +162,7 @@ func (a *OpenAIAnalyzer) Analyze(
 
 	// Log usage before any check, since unusable responses are billed too.
 	// When the SDK retries, this is the final response, not every attempt.
-	logUsage(ticket, response)
+	logUsage(ctx, ticket, response)
 
 	// An incomplete response (e.g. token limit reached) has truncated JSON.
 	if response.Status != responses.ResponseStatusCompleted {
@@ -203,35 +202,34 @@ func (a *OpenAIAnalyzer) Analyze(
 	}, nil
 }
 
-// logUsage logs the token usage of an OpenAI response on a single line. It
+// logUsage logs the token usage of an OpenAI response in a single record. It
 // logs only identifiers and counts, never the ticket or response content.
-func logUsage(ticket *models.Ticket, response *responses.Response) {
+func logUsage(ctx context.Context, ticket *models.Ticket, response *responses.Response) {
 	usage := response.Usage
 
-	log.Printf(
-		"openai usage: ticket_id=%s response_id=%q model=%q status=%q input_tokens=%s cached_input_tokens=%s cache_write_tokens=%s output_tokens=%s reasoning_tokens=%s total_tokens=%s",
-		ticket.ID,
-		response.ID,
-		response.Model,
-		response.Status,
-		usageCount(usage.InputTokens, usage.JSON.InputTokens),
-		usageCount(usage.InputTokensDetails.CachedTokens, usage.InputTokensDetails.JSON.CachedTokens),
-		usageCount(usage.InputTokensDetails.CacheWriteTokens, usage.InputTokensDetails.JSON.CacheWriteTokens),
-		// OutputTokens already includes ReasoningTokens; they are not summed.
-		usageCount(usage.OutputTokens, usage.JSON.OutputTokens),
-		usageCount(usage.OutputTokensDetails.ReasoningTokens, usage.OutputTokensDetails.JSON.ReasoningTokens),
-		usageCount(usage.TotalTokens, usage.JSON.TotalTokens),
+	slog.InfoContext(ctx, "openai usage",
+		"ticket_id", ticket.ID.String(),
+		"response_id", response.ID,
+		"model", response.Model,
+		"status", response.Status,
+		"input_tokens", usageCount(usage.InputTokens, usage.JSON.InputTokens),
+		"cached_input_tokens", usageCount(usage.InputTokensDetails.CachedTokens, usage.InputTokensDetails.JSON.CachedTokens),
+		"cache_write_tokens", usageCount(usage.InputTokensDetails.CacheWriteTokens, usage.InputTokensDetails.JSON.CacheWriteTokens),
+		// output_tokens already includes reasoning_tokens; they are not summed.
+		"output_tokens", usageCount(usage.OutputTokens, usage.JSON.OutputTokens),
+		"reasoning_tokens", usageCount(usage.OutputTokensDetails.ReasoningTokens, usage.OutputTokensDetails.JSON.ReasoningTokens),
+		"total_tokens", usageCount(usage.TotalTokens, usage.JSON.TotalTokens),
 	)
 }
 
-// usageCount formats a token count, or "unknown" when the API omitted it or
+// usageCount returns a token count, or "unknown" when the API omitted it or
 // sent null, so a missing count is never reported as zero.
-func usageCount(n int64, field respjson.Field) string {
+func usageCount(n int64, field respjson.Field) any {
 	if !field.Valid() {
 		return "unknown"
 	}
 
-	return strconv.FormatInt(n, 10)
+	return n
 }
 
 // validate checks the fields that the JSON schema cannot fully guarantee.

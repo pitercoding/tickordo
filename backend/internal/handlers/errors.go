@@ -2,7 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
-	"log"
+	"log/slog"
 	"net/http"
 )
 
@@ -20,6 +20,6 @@ func writeError(w http.ResponseWriter, message string, status int) {
 
 	// The status code is already sent, so an encoding error can only be logged.
 	if err := json.NewEncoder(w).Encode(errorResponse{Error: message}); err != nil {
-		log.Printf("failed to write error response: %v", err)
+		slog.Warn("failed to write error response", "error", err)
 	}
 }

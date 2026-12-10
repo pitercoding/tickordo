@@ -3,7 +3,7 @@ package api
 
 import (
 	_ "embed"
-	"log"
+	"log/slog"
 	"net/http"
 )
 
@@ -49,6 +49,6 @@ func serve(w http.ResponseWriter, contentType string, body []byte) {
 
 	// The status code is sent with the first write, so an error can only be logged.
 	if _, err := w.Write(body); err != nil {
-		log.Printf("failed to write API documentation: %v", err)
+		slog.Warn("failed to write API documentation", "error", err)
 	}
 }

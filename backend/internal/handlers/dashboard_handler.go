@@ -3,7 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
-	"log"
+	"log/slog"
 	"net/http"
 
 	"github.com/pitercoding/tickordo/internal/models"
@@ -36,7 +36,7 @@ func (h *DashboardHandler) GetStats(w http.ResponseWriter, r *http.Request) {
 	// Load the dashboard counters.
 	stats, err := h.service.GetStats(r.Context())
 	if err != nil {
-		log.Printf("failed to get dashboard stats: %v", err)
+		slog.ErrorContext(r.Context(), "failed to get dashboard stats", "error", err)
 		writeError(w, "failed to get dashboard statistics", http.StatusInternalServerError)
 		return
 	}
@@ -44,7 +44,7 @@ func (h *DashboardHandler) GetStats(w http.ResponseWriter, r *http.Request) {
 	// Encode before writing headers so encoding errors can still return 500.
 	response, err := json.Marshal(stats)
 	if err != nil {
-		log.Printf("failed to marshal dashboard stats response: %v", err)
+		slog.ErrorContext(r.Context(), "failed to marshal dashboard stats response", "error", err)
 		writeError(w, "failed to encode response", http.StatusInternalServerError)
 		return
 	}
@@ -54,6 +54,6 @@ func (h *DashboardHandler) GetStats(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 
 	if _, err := w.Write(response); err != nil {
-		log.Printf("failed to write dashboard stats response: %v", err)
+		slog.WarnContext(r.Context(), "failed to write dashboard stats response", "error", err)
 	}
 }
