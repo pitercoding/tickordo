@@ -137,50 +137,9 @@ export default function TicketTriagePanel({
     );
 
     return (
-        // The sidebar comes first, so on narrow screens it follows the header.
+        // The analysis comes first, so on narrow screens the description is
+        // read before the status and properties.
         <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
-            <div className="space-y-4 lg:order-2">
-                {status}
-
-                {triage && (
-                    <Card>
-                        <CardTitle>Triage</CardTitle>
-
-                        <dl className="mt-2 space-y-2 text-sm">
-                            <div className="flex items-center justify-between gap-3">
-                                <dt className="shrink-0 text-slate-600">Priority</dt>
-                                <dd>
-                                    <PriorityBadge priority={triage.priority} />
-                                </dd>
-                            </div>
-                            <Property label="Category">{triage.category}</Property>
-                            <Property label="Sentiment">
-                                <span className="capitalize">{triage.sentiment}</span>
-                            </Property>
-                            <Property label="Team">{triage.suggested_team}</Property>
-                            <Property label="Confidence">
-                                {Math.round(triage.confidence * 100)}%
-                            </Property>
-                        </dl>
-
-                        {/* Decorative: the percentage is listed above. */}
-                        <div aria-hidden="true" className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200">
-                            <div
-                                className="h-full bg-blue-700"
-                                style={{ width: `${Math.round(triage.confidence * 100)}%` }}
-                            />
-                        </div>
-
-                        <div className="mt-4 flex flex-col gap-3">
-                            {errorAlert}
-                            {analyzeButton}
-                        </div>
-                    </Card>
-                )}
-
-                {dates}
-            </div>
-
             <div className="min-w-0 space-y-4">
                 {description}
 
@@ -280,6 +239,48 @@ export default function TicketTriagePanel({
                         </div>
                     </Card>
                 )}
+            </div>
+
+            <div className="space-y-4">
+                {status}
+
+                {triage && (
+                    <Card>
+                        <CardTitle>Triage</CardTitle>
+
+                        <dl className="mt-2 space-y-2 text-sm">
+                            <div className="flex items-center justify-between gap-3">
+                                <dt className="shrink-0 text-slate-600">Priority</dt>
+                                <dd>
+                                    <PriorityBadge priority={triage.priority} />
+                                </dd>
+                            </div>
+                            <Property label="Category">{triage.category}</Property>
+                            <Property label="Sentiment">
+                                <span className="capitalize">{triage.sentiment}</span>
+                            </Property>
+                            <Property label="Team">{triage.suggested_team}</Property>
+                            <Property label="Confidence">
+                                {Math.round(triage.confidence * 100)}%
+                            </Property>
+                        </dl>
+
+                        {/* Decorative: the percentage is listed above. */}
+                        <div aria-hidden="true" className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200">
+                            <div
+                                className="h-full bg-blue-700"
+                                style={{ width: `${Math.round(triage.confidence * 100)}%` }}
+                            />
+                        </div>
+
+                        <div className="mt-4 flex flex-col gap-3">
+                            {errorAlert}
+                            {analyzeButton}
+                        </div>
+                    </Card>
+                )}
+
+                {dates}
             </div>
         </div>
     );

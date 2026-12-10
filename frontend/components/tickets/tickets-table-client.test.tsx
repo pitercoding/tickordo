@@ -67,6 +67,20 @@ describe("TicketsTableClient", () => {
         expect(within(row).getAllByText("Not analyzed")).toHaveLength(2);
     });
 
+    it("opens a ticket from anywhere on its row", () => {
+        renderTable();
+        const link = screen.getByRole("link", { name: "Login fails" });
+
+        // The link navigates on its own, so the row must not navigate too.
+        // jsdom cannot follow it, hence the preventDefault.
+        link.addEventListener("click", (event) => event.preventDefault());
+        fireEvent.click(link);
+        expect(router.push).not.toHaveBeenCalled();
+
+        fireEvent.click(within(link.closest("tr")!).getAllByText("In progress")[0]);
+        expect(router.push).toHaveBeenCalledExactlyOnceWith(`/tickets/${ticket.id}`);
+    });
+
     it("tells an empty backlog apart from filters with no match", () => {
         renderTable({ items: [], total: 0, total_unfiltered: 0 });
         expect(screen.getByText("No tickets yet")).toBeDefined();
