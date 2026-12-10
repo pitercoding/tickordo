@@ -19,11 +19,31 @@ function resolveApiUrl(): string {
         return DEV_API_URL;
     }
 
-    // A trailing slash would turn "/tickets" into "//tickets".
-    return configuredUrl.replace(/\/+$/, "");
+    return stripTrailingSlashes(configuredUrl);
 }
 
-const API_URL = resolveApiUrl();
+// A trailing slash would turn "/tickets" into "//tickets".
+function stripTrailingSlashes(url: string): string {
+    return url.replace(/\/+$/, "");
+}
+
+// The Next.js server may reach the API through a different address than the
+// browser does, such as the service name inside Docker Compose.
+// API_INTERNAL_URL has no NEXT_PUBLIC_ prefix, so it is read at runtime and
+// never reaches the browser bundle.
+function resolveBaseUrl(): string {
+    const publicUrl = resolveApiUrl();
+
+    if (typeof window !== "undefined") {
+        return publicUrl;
+    }
+
+    const internalUrl = process.env.API_INTERNAL_URL?.trim();
+
+    return internalUrl ? stripTrailingSlashes(internalUrl) : publicUrl;
+}
+
+const API_URL = resolveBaseUrl();
 
 export class ApiError extends Error {
     constructor(
