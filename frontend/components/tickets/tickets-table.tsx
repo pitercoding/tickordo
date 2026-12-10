@@ -1,13 +1,29 @@
 import { unstable_rethrow } from "next/navigation";
 
-import { getTickets } from "@/lib/api/tickets";
+import { getTicketCategories, getTickets } from "@/lib/api/tickets";
+import { parseTicketQuery, type SearchParams } from "@/lib/ticket-query";
 import TicketsTableClient from "./tickets-table-client";
 
-export async function TicketsTable() {
-  let tickets;
+type TicketsTableProps = {
+  searchParams: Promise<SearchParams>;
+};
+
+export async function TicketsTable({ searchParams }: TicketsTableProps) {
+  let query = parseTicketQuery(await searchParams);
+  let list;
+  let categories;
 
   try {
-    tickets = await getTickets();
+    [list, categories] = await Promise.all([
+      getTickets(query),
+      getTicketCategories(),
+    ]);
+
+    // A shared or outdated URL can point past the last page.
+    if (list.items.length === 0 && list.total > 0) {
+      query = { ...query, page: list.total_pages };
+      list = await getTickets(query);
+    }
   } catch (error) {
     // Let Next.js handle its own control-flow errors, such as the rejection
     // of fetches that are still pending when a prerender ends.
@@ -27,7 +43,9 @@ export async function TicketsTable() {
     );
   }
 
-  return <TicketsTableClient tickets={tickets} />;
+  return (
+    <TicketsTableClient list={list} categories={categories} query={query} />
+  );
 }
 
 export function TicketsTableSkeleton() {

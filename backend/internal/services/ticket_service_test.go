@@ -19,9 +19,15 @@ import (
 type fakeTicketRepository struct {
 	// ticket is returned by GetByID.
 	ticket *models.Ticket
-	// tickets is returned by List.
-	tickets []models.Ticket
-	err     error
+	// list is returned by List, tickets by ListNeedingAttention and
+	// categories by ListCategories.
+	list       *models.TicketList
+	tickets    []models.Ticket
+	categories []string
+	err        error
+
+	gotParams models.TicketListParams
+	gotLimit  int
 
 	createCalls       int
 	listCalls         int
@@ -47,9 +53,19 @@ func (f *fakeTicketRepository) Create(ctx context.Context, ticket *models.Ticket
 	return nil
 }
 
-func (f *fakeTicketRepository) List(ctx context.Context) ([]models.Ticket, error) {
+func (f *fakeTicketRepository) List(ctx context.Context, params models.TicketListParams) (*models.TicketList, error) {
 	f.listCalls++
+	f.gotParams = params
+	return f.list, f.err
+}
+
+func (f *fakeTicketRepository) ListNeedingAttention(ctx context.Context, limit int) ([]models.Ticket, error) {
+	f.gotLimit = limit
 	return f.tickets, f.err
+}
+
+func (f *fakeTicketRepository) ListCategories(ctx context.Context) ([]string, error) {
+	return f.categories, f.err
 }
 
 func (f *fakeTicketRepository) GetByID(ctx context.Context, id uuid.UUID) (*models.Ticket, error) {
@@ -210,55 +226,41 @@ func TestTicketService_PreservesTicketNotFound(t *testing.T) {
 	}
 }
 
-func TestTicketServiceListTickets_ReturnsRepositoryTickets(t *testing.T) {
-	createdAt := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
-	want := []models.Ticket{
-		{ID: uuid.New(), Title: "Newest", Description: "Second ticket.", Status: "open", CreatedAt: createdAt.Add(time.Hour), UpdatedAt: createdAt.Add(time.Hour)},
-		{ID: uuid.New(), Title: "Oldest", Description: "First ticket.", Status: "resolved", CreatedAt: createdAt, UpdatedAt: createdAt},
-	}
-	repository := &fakeTicketRepository{tickets: want}
+func TestTicketServiceListTickets_PassesParamsAndResult(t *testing.T) {
+	want := &models.TicketList{Items: []models.Ticket{{ID: uuid.New(), Title: "Newest"}}, Total: 1}
+	repository := &fakeTicketRepository{list: want}
 	service := NewTicketService(repository)
+	params := models.TicketListParams{Page: 2, Limit: 10, Sort: models.SortOldest, Query: "login"}
 
-	tickets, err := service.ListTickets(context.Background())
+	list, err := service.ListTickets(context.Background(), params)
 	if err != nil {
 		t.Fatalf("ListTickets returned error: %v", err)
 	}
 
-	if repository.listCalls != 1 {
-		t.Fatalf("repository List calls = %d, want 1", repository.listCalls)
+	if repository.gotParams != params {
+		t.Errorf("repository got %+v, want %+v", repository.gotParams, params)
 	}
 
-	// The repository already orders the tickets, so the service must return
-	// them unchanged and in the same order.
-	if len(tickets) != len(want) {
-		t.Fatalf("got %d tickets, want %d", len(tickets), len(want))
-	}
-
-	for i := range want {
-		if tickets[i] != want[i] {
-			t.Errorf("tickets[%d] = %+v, want %+v", i, tickets[i], want[i])
-		}
+	if list != want {
+		t.Errorf("list = %+v, want the repository result", list)
 	}
 }
 
-func TestTicketServiceListTickets_KeepsEmptySlice(t *testing.T) {
-	// The repository returns an empty, non-nil slice when there are no
-	// tickets, so the API encodes [] instead of null. The service must not
-	// turn it into nil.
+func TestTicketServiceListTicketsNeedingAttention_AsksForFive(t *testing.T) {
 	repository := &fakeTicketRepository{tickets: []models.Ticket{}}
 	service := NewTicketService(repository)
 
-	tickets, err := service.ListTickets(context.Background())
+	tickets, err := service.ListTicketsNeedingAttention(context.Background())
 	if err != nil {
-		t.Fatalf("ListTickets returned error: %v", err)
+		t.Fatalf("ListTicketsNeedingAttention returned error: %v", err)
+	}
+
+	if repository.gotLimit != 5 {
+		t.Errorf("limit = %d, want 5", repository.gotLimit)
 	}
 
 	if tickets == nil {
-		t.Fatal("tickets = nil, want an empty slice")
-	}
-
-	if len(tickets) != 0 {
-		t.Errorf("got %d tickets, want 0", len(tickets))
+		t.Error("tickets = nil, want an empty slice")
 	}
 }
 
@@ -266,12 +268,12 @@ func TestTicketServiceListTickets_ReturnsRepositoryError(t *testing.T) {
 	repositoryErr := errors.New("connection refused")
 	repository := &fakeTicketRepository{
 		// Partial results must be discarded when the repository fails.
-		tickets: []models.Ticket{{ID: uuid.New(), Title: "Partial"}},
-		err:     repositoryErr,
+		list: &models.TicketList{Total: 1},
+		err:  repositoryErr,
 	}
 	service := NewTicketService(repository)
 
-	tickets, err := service.ListTickets(context.Background())
+	tickets, err := service.ListTickets(context.Background(), models.TicketListParams{})
 
 	if !errors.Is(err, repositoryErr) {
 		t.Fatalf("error = %v, want it to wrap %v", err, repositoryErr)
@@ -282,7 +284,7 @@ func TestTicketServiceListTickets_ReturnsRepositoryError(t *testing.T) {
 	}
 
 	if tickets != nil {
-		t.Errorf("tickets = %+v, want nil", tickets)
+		t.Errorf("list = %+v, want nil", tickets)
 	}
 
 	if repository.listCalls != 1 {

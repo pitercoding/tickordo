@@ -1,3 +1,4 @@
+import { toQueryString, type TicketQuery } from "../ticket-query";
 import { apiClient } from "./client";
 
 export type TicketStatus = "open" | "in_progress" | "resolved";
@@ -18,8 +19,26 @@ export type CreateTicketRequest = {
     description: string;
 };
 
-export async function getTickets(): Promise<Ticket[]> {
-    return apiClient<Ticket[]>("/tickets");
+export type TicketList = {
+    items: Ticket[];
+    page: number;
+    limit: number;
+    // Tickets matching the filters, across all pages.
+    total: number;
+    total_pages: number;
+    total_unfiltered: number;
+};
+
+export async function getTickets(query: TicketQuery): Promise<TicketList> {
+    return apiClient<TicketList>(`/tickets${toQueryString(query)}`);
+}
+
+export async function getTicketCategories(): Promise<string[]> {
+    return apiClient<string[]>("/tickets/categories");
+}
+
+export async function getTicketsNeedingAttention(): Promise<Ticket[]> {
+    return apiClient<Ticket[]>("/dashboard/needs-attention");
 }
 
 export async function createTicket(

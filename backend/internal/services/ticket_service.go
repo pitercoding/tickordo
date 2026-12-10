@@ -14,7 +14,9 @@ import (
 // they can run without a database.
 type ticketRepository interface {
 	Create(ctx context.Context, ticket *models.Ticket) error
-	List(ctx context.Context) ([]models.Ticket, error)
+	List(ctx context.Context, params models.TicketListParams) (*models.TicketList, error)
+	ListNeedingAttention(ctx context.Context, limit int) ([]models.Ticket, error)
+	ListCategories(ctx context.Context) ([]string, error)
 	GetByID(ctx context.Context, id uuid.UUID) (*models.Ticket, error)
 	UpdateStatus(ctx context.Context, id uuid.UUID, status string) error
 }
@@ -53,13 +55,39 @@ func (s *TicketService) CreateTicket(
 
 func (s *TicketService) ListTickets(
 	ctx context.Context,
-) ([]models.Ticket, error) {
-	tickets, err := s.repository.List(ctx)
+	params models.TicketListParams,
+) (*models.TicketList, error) {
+	list, err := s.repository.List(ctx, params)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list tickets: %w", err)
 	}
 
+	return list, nil
+}
+
+// needsAttentionLimit is how many urgent tickets the dashboard shows.
+const needsAttentionLimit = 5
+
+func (s *TicketService) ListTicketsNeedingAttention(
+	ctx context.Context,
+) ([]models.Ticket, error) {
+	tickets, err := s.repository.ListNeedingAttention(ctx, needsAttentionLimit)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list tickets needing attention: %w", err)
+	}
+
 	return tickets, nil
+}
+
+func (s *TicketService) ListTicketCategories(
+	ctx context.Context,
+) ([]string, error) {
+	categories, err := s.repository.ListCategories(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list ticket categories: %w", err)
+	}
+
+	return categories, nil
 }
 
 func (s *TicketService) GetTicketByID(

@@ -1,16 +1,24 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useOptimistic, useRef, useTransition } from "react";
 import Link from "next/link";
-import type { Ticket, TicketStatus } from "@/lib/api/tickets";
+import { useRouter } from "next/navigation";
+import type { TicketList, TicketStatus } from "@/lib/api/tickets";
+import {
+    DEFAULT_TICKET_QUERY,
+    MAX_SEARCH_LENGTH,
+    toQueryString,
+    type TicketQuery,
+} from "@/lib/ticket-query";
 
 type TicketsTableClientProps = {
-    tickets: Ticket[];
+    list: TicketList;
+    categories: string[];
+    query: TicketQuery;
 };
 
-type StatusFilter = "all" | TicketStatus;
-
-const PAGE_SIZE = 10;
+// Wait for a pause in typing before searching.
+const SEARCH_DELAY_MS = 300;
 
 const statusLabels: Record<TicketStatus, string> = {
     open: "Open",
@@ -18,17 +26,15 @@ const statusLabels: Record<TicketStatus, string> = {
     resolved: "Resolved",
 };
 
-const statusOptions: { value: StatusFilter; label: string }[] = [
-    { value: "all", label: "All statuses" },
+const statusOptions: { value: TicketQuery["status"]; label: string }[] = [
+    { value: "", label: "All statuses" },
     { value: "open", label: statusLabels.open },
     { value: "in_progress", label: statusLabels.in_progress },
     { value: "resolved", label: statusLabels.resolved },
 ];
 
-type PriorityFilter = "all" | "low" | "medium" | "high" | "critical";
-
-const priorityOptions: { value: PriorityFilter; label: string }[] = [
-    { value: "all", label: "All priorities" },
+const priorityOptions: { value: TicketQuery["priority"]; label: string }[] = [
+    { value: "", label: "All priorities" },
     { value: "low", label: "Low" },
     { value: "medium", label: "Medium" },
     { value: "high", label: "High" },
@@ -43,9 +49,7 @@ const priorityStyles: Record<string, string> = {
     critical: "bg-red-100 text-red-700",
 };
 
-type SortOption = "newest" | "oldest" | "title-asc" | "title-desc";
-
-const sortOptions: { value: SortOption; label: string }[] = [
+const sortOptions: { value: TicketQuery["sort"]; label: string }[] = [
     { value: "newest", label: "Newest first" },
     { value: "oldest", label: "Oldest first" },
     { value: "title-asc", label: "Title A–Z" },
@@ -53,101 +57,80 @@ const sortOptions: { value: SortOption; label: string }[] = [
 ];
 
 export default function TicketsTableClient({
-    tickets,
+    list,
+    categories,
+    query,
 }: TicketsTableClientProps) {
-    const [search, setSearch] = useState("");
-    const [statusFilter, setStatusFilter] =
-        useState<StatusFilter>("all");
-    const [currentPage, setCurrentPage] = useState(1);
-    const [sortBy, setSortBy] = useState<SortOption>("newest");
-    const [priorityFilter, setPriorityFilter] =
-        useState<PriorityFilter>("all");
-    const [categoryFilter, setCategoryFilter] = useState("all");
+    const router = useRouter();
+    const [isPending, startTransition] = useTransition();
+    // Controls show the new selection while the server renders it.
+    const [selection, setSelection] = useOptimistic(query);
 
-    const categoryOptions = useMemo(() => {
-        const categories = tickets
-            .map((ticket) => ticket.latest_triage_category)
-            .filter((category): category is string => category !== null);
+    const searchInput = useRef<HTMLInputElement>(null);
+    const searchTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+    const requestedSearch = useRef(query.q);
 
-        return [...new Set(categories)].sort((a, b) =>
-            a.localeCompare(b)
-        );
-    }, [tickets]);
+    // Follow searches that did not come from typing, such as the back button,
+    // without overwriting what is being typed.
+    useEffect(() => {
+        if (query.q !== requestedSearch.current && searchInput.current) {
+            searchInput.current.value = query.q;
+            requestedSearch.current = query.q;
+        }
+    }, [query.q]);
 
-    const filteredTickets = useMemo(() => {
-        const normalizedSearch = search.trim().toLowerCase();
+    useEffect(() => () => clearTimeout(searchTimer.current), []);
 
-        return tickets.filter((ticket) => {
-            const matchesTitle = ticket.title
-                .toLowerCase()
-                .includes(normalizedSearch);
+    // Any change returns to the first page unless it sets the page itself.
+    function select(
+        changes: Partial<TicketQuery>,
+        history: "push" | "replace" = "replace",
+    ) {
+        clearTimeout(searchTimer.current);
 
-            const matchesStatus =
-                statusFilter === "all" ||
-                ticket.status === statusFilter;
+        const next: TicketQuery = {
+            ...selection,
+            q: searchInput.current?.value.trim() ?? selection.q,
+            page: 1,
+            ...changes,
+        };
 
-            const matchesPriority =
-                priorityFilter === "all" ||
-                ticket.latest_triage_priority === priorityFilter;
+        requestedSearch.current = next.q;
 
-            const matchesCategory =
-                categoryFilter === "all" ||
-                ticket.latest_triage_category === categoryFilter;
-
-            return (
-                matchesTitle &&
-                matchesStatus &&
-                matchesPriority &&
-                matchesCategory
-            );
+        startTransition(() => {
+            setSelection(next);
+            router[history](`/${toQueryString(next)}`, { scroll: false });
         });
-    }, [tickets, search, statusFilter, priorityFilter, categoryFilter]);
+    }
 
-    const sortedTickets = useMemo(() => {
-        return [...filteredTickets].sort((a, b) => {
-            switch (sortBy) {
-                case "newest":
-                    return (
-                        new Date(b.created_at).getTime() -
-                        new Date(a.created_at).getTime()
-                    );
+    function handleSearchChange() {
+        clearTimeout(searchTimer.current);
+        searchTimer.current = setTimeout(() => select({}), SEARCH_DELAY_MS);
+    }
 
-                case "oldest":
-                    return (
-                        new Date(a.created_at).getTime() -
-                        new Date(b.created_at).getTime()
-                    );
+    function clearFilters() {
+        if (searchInput.current) {
+            searchInput.current.value = "";
+        }
 
-                case "title-asc":
-                    return a.title.localeCompare(b.title);
+        select({ ...DEFAULT_TICKET_QUERY, sort: selection.sort });
+    }
 
-                case "title-desc":
-                    return b.title.localeCompare(a.title);
-            }
-        });
-    }, [filteredTickets, sortBy]);
+    // Keep a category from the URL visible even if no ticket has it anymore.
+    const categoryOptions =
+        selection.category && !categories.includes(selection.category)
+            ? [...categories, selection.category]
+            : categories;
 
-    const totalPages = Math.ceil(sortedTickets.length / PAGE_SIZE);
-
-    // Keep the page in range if the ticket list shrinks (e.g. after a refresh).
-    const safeCurrentPage = Math.min(currentPage, Math.max(totalPages, 1));
-
-    const startIndex = (safeCurrentPage - 1) * PAGE_SIZE;
-
-    const paginatedTickets = sortedTickets.slice(
-        startIndex,
-        startIndex + PAGE_SIZE,
-    );
-
+    const { items, total, total_unfiltered: totalUnfiltered } = list;
+    const totalPages = list.total_pages;
+    const currentPage = list.page;
     const firstTicketNumber =
-        sortedTickets.length === 0 ? 0 : startIndex + 1;
+        items.length === 0 ? 0 : (currentPage - 1) * list.limit + 1;
+    const lastTicketNumber =
+        items.length === 0 ? 0 : firstTicketNumber + items.length - 1;
 
-    const lastTicketNumber = Math.min(
-        startIndex + PAGE_SIZE,
-        sortedTickets.length,
-    );
-
-    const hasTickets = tickets.length > 0;
+    const hasTickets = totalUnfiltered > 0;
 
     return (
         <div className="space-y-4">
@@ -162,12 +145,11 @@ export default function TicketsTableClient({
                     <input
                         id="ticket-search"
                         type="search"
+                        ref={searchInput}
                         placeholder="Search tickets by title..."
-                        value={search}
-                        onChange={(event) => {
-                            setSearch(event.target.value);
-                            setCurrentPage(1);
-                        }}
+                        defaultValue={query.q}
+                        maxLength={MAX_SEARCH_LENGTH}
+                        onChange={handleSearchChange}
                         className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none placeholder:text-slate-400 focus:border-slate-500 focus:ring-2 focus:ring-slate-200"
                     />
                 </div>
@@ -181,13 +163,13 @@ export default function TicketsTableClient({
                     </label>
                     <select
                         id="ticket-status-filter"
-                        value={statusFilter}
-                        onChange={(event) => {
-                            setStatusFilter(
-                                event.target.value as StatusFilter,
-                            );
-                            setCurrentPage(1);
-                        }}
+                        value={selection.status}
+                        onChange={(event) =>
+                            select({
+                                status: event.target
+                                    .value as TicketQuery["status"],
+                            })
+                        }
                         className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-200 sm:min-w-44"
                     >
                         {statusOptions.map((option) => (
@@ -210,13 +192,13 @@ export default function TicketsTableClient({
                     </label>
                     <select
                         id="ticket-priority-filter"
-                        value={priorityFilter}
-                        onChange={(event) => {
-                            setPriorityFilter(
-                                event.target.value as PriorityFilter,
-                            );
-                            setCurrentPage(1);
-                        }}
+                        value={selection.priority}
+                        onChange={(event) =>
+                            select({
+                                priority: event.target
+                                    .value as TicketQuery["priority"],
+                            })
+                        }
                         className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-200 sm:min-w-44"
                     >
                         {priorityOptions.map((option) => (
@@ -239,14 +221,13 @@ export default function TicketsTableClient({
                     </label>
                     <select
                         id="ticket-category-filter"
-                        value={categoryFilter}
-                        onChange={(event) => {
-                            setCategoryFilter(event.target.value);
-                            setCurrentPage(1);
-                        }}
+                        value={selection.category}
+                        onChange={(event) =>
+                            select({ category: event.target.value })
+                        }
                         className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-200 sm:min-w-44"
                     >
-                        <option value="all">All categories</option>
+                        <option value="">All categories</option>
                         {categoryOptions.map((category) => (
                             <option key={category} value={category}>
                                 {category}
@@ -264,11 +245,12 @@ export default function TicketsTableClient({
                     </label>
                     <select
                         id="ticket-sort"
-                        value={sortBy}
-                        onChange={(event) => {
-                            setSortBy(event.target.value as SortOption);
-                            setCurrentPage(1);
-                        }}
+                        value={selection.sort}
+                        onChange={(event) =>
+                            select({
+                                sort: event.target.value as TicketQuery["sort"],
+                            })
+                        }
                         className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-200 sm:min-w-44"
                     >
                         {sortOptions.map((option) => (
@@ -283,7 +265,11 @@ export default function TicketsTableClient({
                 </div>
             </div>
 
-            {filteredTickets.length === 0 ? (
+            <div
+                aria-busy={isPending}
+                className={isPending ? "opacity-60 transition-opacity" : ""}
+            >
+            {items.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
                     {/* Distinguish an empty backlog from filters that match nothing. */}
                     {hasTickets ? (
@@ -296,13 +282,7 @@ export default function TicketsTableClient({
                             </p>
                             <button
                                 type="button"
-                                onClick={() => {
-                                    setSearch("");
-                                    setStatusFilter("all");
-                                    setPriorityFilter("all");
-                                    setCategoryFilter("all");
-                                    setCurrentPage(1);
-                                }}
+                                onClick={clearFilters}
                                 className="mt-4 text-sm font-medium text-blue-700 transition hover:text-blue-800"
                             >
                                 Clear filters
@@ -343,7 +323,7 @@ export default function TicketsTableClient({
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
-                                {paginatedTickets.map((ticket) => (
+                                {items.map((ticket) => (
                                     <tr
                                         key={ticket.id}
                                         className="transition hover:bg-slate-50"
@@ -397,6 +377,7 @@ export default function TicketsTableClient({
                     </div>
                 </div>
             )}
+            </div>
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p
@@ -404,8 +385,8 @@ export default function TicketsTableClient({
                     aria-live="polite"
                 >
                     Showing {firstTicketNumber}–{lastTicketNumber} of{" "}
-                    {sortedTickets.length} filtered tickets
-                    {" "}({tickets.length} total)
+                    {total} filtered tickets
+                    {" "}({totalUnfiltered} total)
                 </p>
 
                 {totalPages > 1 && (
@@ -416,24 +397,24 @@ export default function TicketsTableClient({
                         <button
                             type="button"
                             onClick={() =>
-                                setCurrentPage(safeCurrentPage - 1)
+                                select({ page: currentPage - 1 }, "push")
                             }
-                            disabled={safeCurrentPage === 1}
+                            disabled={isPending || currentPage === 1}
                             className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             Previous
                         </button>
 
                         <span className="text-sm text-slate-600">
-                            Page {safeCurrentPage} of {totalPages}
+                            Page {currentPage} of {totalPages}
                         </span>
 
                         <button
                             type="button"
                             onClick={() =>
-                                setCurrentPage(safeCurrentPage + 1)
+                                select({ page: currentPage + 1 }, "push")
                             }
-                            disabled={safeCurrentPage === totalPages}
+                            disabled={isPending || currentPage === totalPages}
                             className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             Next

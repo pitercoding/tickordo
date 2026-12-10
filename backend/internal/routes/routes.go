@@ -31,6 +31,7 @@ func RegisterRoutes(
 	// Only ticket creation is rate limited here; reads are not.
 	mux.Handle("POST /tickets", rateLimits.CreateTicket(http.HandlerFunc(ticketHandler.Create)))
 	mux.HandleFunc("GET /tickets", ticketHandler.List)
+	mux.HandleFunc("GET /tickets/categories", ticketHandler.ListCategories)
 	mux.HandleFunc("GET /tickets/{id}", ticketHandler.GetByID)
 	mux.HandleFunc("PATCH /tickets/{id}", ticketHandler.UpdateStatus)
 
@@ -42,6 +43,7 @@ func RegisterRoutes(
 	mux.HandleFunc("GET /tickets/{id}/triages", ticketTriageHandler.List)
 	mux.HandleFunc("GET /tickets/{id}/triage", ticketTriageHandler.GetLatest)
 
-	// Dashboard endpoint.
+	// Dashboard endpoints.
 	mux.HandleFunc("GET /dashboard/stats", dashboardHandler.GetStats)
+	mux.HandleFunc("GET /dashboard/needs-attention", ticketHandler.ListNeedingAttention)
 }

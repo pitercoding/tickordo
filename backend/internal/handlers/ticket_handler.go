@@ -32,7 +32,9 @@ const (
 // passes *services.TicketService; tests pass a fake so they can return any error without a database.
 type ticketService interface {
 	CreateTicket(ctx context.Context, title string, description string) (*models.Ticket, error)
-	ListTickets(ctx context.Context) ([]models.Ticket, error)
+	ListTickets(ctx context.Context, params models.TicketListParams) (*models.TicketList, error)
+	ListTicketsNeedingAttention(ctx context.Context) ([]models.Ticket, error)
+	ListTicketCategories(ctx context.Context) ([]string, error)
 	GetTicketByID(ctx context.Context, id uuid.UUID) (*models.Ticket, error)
 	UpdateTicketStatus(ctx context.Context, id uuid.UUID, status string) error
 }
@@ -121,21 +123,51 @@ func (h *TicketHandler) Create(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *TicketHandler) List(w http.ResponseWriter, r *http.Request) {
-	tickets, err := h.service.ListTickets(r.Context())
+	params, err := parseTicketListParams(r.URL.Query())
+	if err != nil {
+		writeError(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	list, err := h.service.ListTickets(r.Context(), params)
 	if err != nil {
 		log.Printf("failed to list tickets: %v", err)
 		writeError(w, "failed to list tickets", http.StatusInternalServerError)
 		return
 	}
 
-	// A nil slice marshals to null; clients expect an array, even when empty.
-	if tickets == nil {
-		tickets = []models.Ticket{}
+	writeJSON(w, list)
+}
+
+// ListNeedingAttention returns the most urgent unresolved tickets.
+func (h *TicketHandler) ListNeedingAttention(w http.ResponseWriter, r *http.Request) {
+	tickets, err := h.service.ListTicketsNeedingAttention(r.Context())
+	if err != nil {
+		log.Printf("failed to list tickets needing attention: %v", err)
+		writeError(w, "failed to list tickets", http.StatusInternalServerError)
+		return
 	}
 
-	response, err := json.Marshal(tickets)
+	writeJSON(w, tickets)
+}
+
+// ListCategories returns the categories that can be used to filter tickets.
+func (h *TicketHandler) ListCategories(w http.ResponseWriter, r *http.Request) {
+	categories, err := h.service.ListTicketCategories(r.Context())
 	if err != nil {
-		log.Printf("failed to marshal tickets response: %v", err)
+		log.Printf("failed to list ticket categories: %v", err)
+		writeError(w, "failed to list ticket categories", http.StatusInternalServerError)
+		return
+	}
+
+	writeJSON(w, categories)
+}
+
+// writeJSON sends value with status 200.
+func writeJSON(w http.ResponseWriter, value any) {
+	response, err := json.Marshal(value)
+	if err != nil {
+		log.Printf("failed to marshal response: %v", err)
 		writeError(w, "failed to encode response", http.StatusInternalServerError)
 		return
 	}
@@ -144,7 +176,7 @@ func (h *TicketHandler) List(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 
 	if _, err := w.Write(response); err != nil {
-		log.Printf("failed to write tickets response: %v", err)
+		log.Printf("failed to write response: %v", err)
 	}
 }
 

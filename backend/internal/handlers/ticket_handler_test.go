@@ -606,11 +606,16 @@ func TestTicketHandler_AcceptsBodyAtSizeLimit(t *testing.T) {
 type fakeTicketService struct {
 	// ticket is returned by CreateTicket and GetTicketByID.
 	ticket *models.Ticket
-	// tickets is returned by ListTickets.
-	tickets []models.Ticket
-	err     error
+	// list is returned by ListTickets, tickets by ListTicketsNeedingAttention
+	// and categories by ListTicketCategories.
+	list       *models.TicketList
+	tickets    []models.Ticket
+	categories []string
+	err        error
 
 	calls int
+	// gotParams is the selection passed to ListTickets.
+	gotParams models.TicketListParams
 	// gotID is the ticket ID passed to GetTicketByID or UpdateTicketStatus.
 	gotID uuid.UUID
 	// gotTitle and gotDescription are the values passed to CreateTicket.
@@ -627,9 +632,20 @@ func (f *fakeTicketService) CreateTicket(ctx context.Context, title string, desc
 	return f.ticket, f.err
 }
 
-func (f *fakeTicketService) ListTickets(ctx context.Context) ([]models.Ticket, error) {
+func (f *fakeTicketService) ListTickets(ctx context.Context, params models.TicketListParams) (*models.TicketList, error) {
+	f.calls++
+	f.gotParams = params
+	return f.list, f.err
+}
+
+func (f *fakeTicketService) ListTicketsNeedingAttention(ctx context.Context) ([]models.Ticket, error) {
 	f.calls++
 	return f.tickets, f.err
+}
+
+func (f *fakeTicketService) ListTicketCategories(ctx context.Context) ([]string, error) {
+	f.calls++
+	return f.categories, f.err
 }
 
 func (f *fakeTicketService) GetTicketByID(ctx context.Context, id uuid.UUID) (*models.Ticket, error) {
@@ -848,7 +864,13 @@ func TestTicketHandlerList_ReturnsTickets(t *testing.T) {
 	// Like the real repository, the fake returns the newest ticket first.
 	// The handler must keep that order and not sort the list itself.
 	service := &fakeTicketService{
-		tickets: []models.Ticket{
+		list: &models.TicketList{
+			Page:            2,
+			Limit:           2,
+			Total:           5,
+			TotalPages:      3,
+			TotalUnfiltered: 8,
+			Items: []models.Ticket{
 			{
 				ID:                   uuid.MustParse(validTicketID),
 				Title:                "Login fails",
@@ -868,6 +890,7 @@ func TestTicketHandlerList_ReturnsTickets(t *testing.T) {
 				UpdatedAt:   time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
 			},
 		},
+		},
 	}
 	handler := NewTicketHandler(service)
 
@@ -875,7 +898,13 @@ func TestTicketHandlerList_ReturnsTickets(t *testing.T) {
 
 	rec := serve(t, handler.List, req)
 
-	assertJSONResponse(t, rec, http.StatusOK, []any{
+	assertJSONResponse(t, rec, http.StatusOK, map[string]any{
+		"page":             float64(2),
+		"limit":            float64(2),
+		"total":            float64(5),
+		"total_pages":      float64(3),
+		"total_unfiltered": float64(8),
+		"items": []any{
 		map[string]any{
 			"id":                     validTicketID,
 			"title":                  "Login fails",
@@ -896,6 +925,7 @@ func TestTicketHandlerList_ReturnsTickets(t *testing.T) {
 			"created_at":             "2026-01-02T03:04:05Z",
 			"updated_at":             "2026-01-02T03:04:05Z",
 		},
+	},
 	})
 
 	if service.calls != 1 {
@@ -903,37 +933,92 @@ func TestTicketHandlerList_ReturnsTickets(t *testing.T) {
 	}
 }
 
-func TestTicketHandlerList_ReturnsEmptyArray(t *testing.T) {
-	// The real repository returns an empty, non-nil slice when there are no
-	// tickets. A nil slice would marshal to null, so the handler must turn
-	// both into [] for clients that iterate over the list.
+func TestTicketHandlerDashboardLists_ReturnJSONArrays(t *testing.T) {
+	service := &fakeTicketService{tickets: []models.Ticket{}, categories: []string{"billing", "technical"}}
+	handler := NewTicketHandler(service)
+
+	req := httptest.NewRequest(http.MethodGet, "/dashboard/needs-attention", nil)
+	rec := serve(t, handler.ListNeedingAttention, req)
+	assertJSONResponse(t, rec, http.StatusOK, []any{})
+
+	req = httptest.NewRequest(http.MethodGet, "/tickets/categories", nil)
+	rec = serve(t, handler.ListCategories, req)
+	assertJSONResponse(t, rec, http.StatusOK, []any{"billing", "technical"})
+}
+
+func TestTicketHandlerList_ParsesQuery(t *testing.T) {
+	defaults := models.TicketListParams{Page: 1, Limit: 10, Sort: models.SortNewest}
+
 	tests := []struct {
-		name    string
-		tickets []models.Ticket
+		name   string
+		target string
+		want   models.TicketListParams
 	}{
-		{name: "empty slice", tickets: []models.Ticket{}},
-		{name: "nil slice", tickets: nil},
+		{name: "no parameters", target: "/tickets", want: defaults},
+		{name: "empty parameters", target: "/tickets?page=&limit=&sort=&status=&q=", want: defaults},
+		{
+			name:   "every parameter",
+			target: "/tickets?page=3&limit=50&sort=title-desc&status=in_progress&priority=high&category=Billing+issue&q=%20login%20",
+			want: models.TicketListParams{
+				Page:     3,
+				Limit:    50,
+				Sort:     models.SortTitleDesc,
+				Status:   "in_progress",
+				Priority: "high",
+				Category: "Billing issue",
+				Query:    "login",
+			},
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			service := &fakeTicketService{tickets: tt.tickets}
+			service := &fakeTicketService{list: &models.TicketList{Items: []models.Ticket{}}}
 			handler := NewTicketHandler(service)
 
-			req := httptest.NewRequest(http.MethodGet, "/tickets", nil)
+			rec := serve(t, handler.List, httptest.NewRequest(http.MethodGet, tt.target, nil))
 
-			rec := serve(t, handler.List, req)
-
-			assertJSONResponse(t, rec, http.StatusOK, []any{})
-
-			// []any{} and nil decode differently, but check the raw body too
-			// so the contract is explicit: an empty array, never null.
-			if got := rec.Body.String(); got != "[]" {
-				t.Errorf("response body = %q, want %q", got, "[]")
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status = %d, want 200; body = %q", rec.Code, rec.Body.String())
 			}
 
-			if service.calls != 1 {
-				t.Errorf("service calls = %d, want 1", service.calls)
+			if service.gotParams != tt.want {
+				t.Errorf("service got %+v, want %+v", service.gotParams, tt.want)
+			}
+		})
+	}
+}
+
+func TestTicketHandlerList_RejectsInvalidQuery(t *testing.T) {
+	tests := []struct {
+		target  string
+		message string
+	}{
+		{target: "/tickets?page=0", message: "page must be a positive integer"},
+		{target: "/tickets?page=abc", message: "page must be a positive integer"},
+		{target: "/tickets?page=1000001", message: "page must be a positive integer"},
+		{target: "/tickets?limit=0", message: "limit must be an integer between 1 and 50"},
+		{target: "/tickets?limit=51", message: "limit must be an integer between 1 and 50"},
+		{target: "/tickets?sort=id", message: "invalid sort"},
+		{target: "/tickets?status=closed", message: "invalid ticket status"},
+		{target: "/tickets?priority=urgent", message: "invalid priority"},
+		{target: "/tickets?category=" + strings.Repeat("a", 51), message: "invalid category"},
+		{target: "/tickets?q=%00", message: "invalid search query"},
+		{target: "/tickets?q=%ff", message: "invalid search query"},
+		{target: "/tickets?q=" + strings.Repeat("a", 256), message: "invalid search query"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.target, func(t *testing.T) {
+			service := &fakeTicketService{}
+			handler := NewTicketHandler(service)
+
+			rec := serve(t, handler.List, httptest.NewRequest(http.MethodGet, tt.target, nil))
+
+			assertErrorResponse(t, rec, http.StatusBadRequest, tt.message)
+
+			if service.calls != 0 {
+				t.Errorf("service calls = %d, want 0", service.calls)
 			}
 		})
 	}

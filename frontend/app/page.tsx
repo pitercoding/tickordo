@@ -17,8 +17,13 @@ import {
 } from "@/components/dashboard/needs-attention";
 
 import { Greeting } from "@/components/dashboard/greeting";
+import type { SearchParams } from "@/lib/ticket-query";
 
-export default function Home() {
+type HomeProps = {
+  searchParams: Promise<SearchParams>;
+};
+
+export default function Home({ searchParams }: HomeProps) {
   return (
     <main className="min-h-screen">
       <div className="mx-auto max-w-7xl px-6 py-8 lg:px-8">
@@ -75,7 +80,7 @@ export default function Home() {
           </div>
 
           <Suspense fallback={<TicketsTableSkeleton />}>
-            <TicketsTable />
+            <TicketsTable searchParams={searchParams} />
           </Suspense>
         </section>
       </div>
