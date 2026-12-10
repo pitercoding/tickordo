@@ -1,16 +1,11 @@
 import Link from "next/link";
 
-import { getTickets, type Ticket, type TicketStatus } from "@/lib/api/tickets";
+import {
+    getTicketsNeedingAttention,
+    type TicketStatus,
+} from "@/lib/api/tickets";
 
 import { ScrollToSectionLink } from "./scroll-to-section-link";
-
-const MAX_TICKETS = 5;
-
-// Only these priorities show up in the section; a lower rank is more urgent.
-const urgencyRank: Record<string, number> = {
-    critical: 0,
-    high: 1,
-};
 
 const priorityStyles: Record<string, string> = {
     critical: "bg-red-100 text-red-700",
@@ -28,35 +23,12 @@ const statusLabels: Record<TicketStatus, string> = {
     resolved: "Resolved",
 };
 
-function isUrgent(ticket: Ticket): boolean {
-    return (
-        ticket.status !== "resolved" &&
-        ticket.latest_triage_priority !== null &&
-        ticket.latest_triage_priority in urgencyRank
-    );
-}
-
-// Most urgent priority first; newest first within the same priority.
-function sortByUrgency(a: Ticket, b: Ticket): number {
-    const priorityDifference =
-        urgencyRank[a.latest_triage_priority ?? ""] -
-        urgencyRank[b.latest_triage_priority ?? ""];
-
-    if (priorityDifference !== 0) {
-        return priorityDifference;
-    }
-
-    return (
-        new Date(b.created_at).getTime() -
-        new Date(a.created_at).getTime()
-    );
-}
-
 export async function NeedsAttention() {
-    let tickets;
+    // The API already filters, orders and limits these tickets.
+    let urgentTickets;
 
     try {
-        tickets = await getTickets();
+        urgentTickets = await getTicketsNeedingAttention();
     } catch {
         // Show an inline alert so this section doesn't take down the whole page.
         return (
@@ -68,11 +40,6 @@ export async function NeedsAttention() {
             </section>
         );
     }
-
-    const urgentTickets = tickets
-        .filter(isUrgent)
-        .sort(sortByUrgency)
-        .slice(0, MAX_TICKETS);
 
     return (
         <section className="mt-8">

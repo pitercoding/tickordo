@@ -320,7 +320,7 @@ func TestTicketRepositoryListReturnsEmptySliceWithoutTickets(t *testing.T) {
 	clearDashboardTables(t, db)
 	repo := NewTicketRepository(db)
 
-	got, err := repo.List(context.Background())
+	got, err := listAllTickets(context.Background(), repo)
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
@@ -381,7 +381,7 @@ func TestTicketRepositoryListUsesLatestTriageBreakingCreatedAtTiesByID(t *testin
 				}
 			}
 
-			tickets, err := ticketRepo.List(ctx)
+			tickets, err := listAllTickets(ctx, ticketRepo)
 			if err != nil {
 				t.Fatalf("expected no error, got %v", err)
 			}
@@ -409,6 +409,16 @@ func TestTicketRepositoryListUsesLatestTriageBreakingCreatedAtTiesByID(t *testin
 			}
 		})
 	}
+}
+
+// listAllTickets returns every ticket, newest first, in a single page.
+func listAllTickets(ctx context.Context, repo *TicketRepository) ([]models.Ticket, error) {
+	list, err := repo.List(ctx, models.TicketListParams{Page: 1, Limit: 1000, Sort: models.SortNewest})
+	if err != nil {
+		return nil, err
+	}
+
+	return list.Items, nil
 }
 
 // derefString formats an optional string for failure messages.
@@ -463,7 +473,7 @@ func TestTicketRepositoryListOrdersTicketsByCreatedAtDescending(t *testing.T) {
 	setTicketTimestamps(t, repo, middle.ID, base.Add(time.Hour), base.Add(2*time.Hour))
 	setTicketTimestamps(t, repo, newest.ID, base.Add(2*time.Hour), base.Add(time.Hour))
 
-	tickets, err := repo.List(context.Background())
+	tickets, err := listAllTickets(context.Background(), repo)
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
@@ -492,7 +502,7 @@ func TestTicketRepositoryListReturnsTicketWithoutTriage(t *testing.T) {
 	triaged := createTestTicket(t, ticketRepo, "Listed with triage")
 	createTestTriage(t, triageRepo, uuid.New(), triaged.ID, "high", time.Date(2024, time.March, 2, 9, 0, 0, 0, time.UTC))
 
-	tickets, err := ticketRepo.List(context.Background())
+	tickets, err := listAllTickets(context.Background(), ticketRepo)
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
@@ -545,7 +555,7 @@ func TestTicketRepositoryListMapsTicketAndLatestTriageFields(t *testing.T) {
 		t.Fatalf("failed to set triage category: %v", err)
 	}
 
-	tickets, err := ticketRepo.List(ctx)
+	tickets, err := listAllTickets(ctx, ticketRepo)
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}

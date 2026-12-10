@@ -98,7 +98,15 @@ func (failingTicketService) CreateTicket(context.Context, string, string) (*mode
 	return nil, errFakeService
 }
 
-func (failingTicketService) ListTickets(context.Context) ([]models.Ticket, error) {
+func (failingTicketService) ListTickets(context.Context, models.TicketListParams) (*models.TicketList, error) {
+	return nil, errFakeService
+}
+
+func (failingTicketService) ListTicketsNeedingAttention(context.Context) ([]models.Ticket, error) {
+	return nil, errFakeService
+}
+
+func (failingTicketService) ListTicketCategories(context.Context) ([]string, error) {
 	return nil, errFakeService
 }
 
@@ -297,6 +305,20 @@ func TestRegisterRoutes_RoutesReachExpectedHandler(t *testing.T) {
 			target:      "/tickets/" + validTicketID,
 			wantStatus:  http.StatusInternalServerError,
 			wantMessage: "failed to get ticket",
+		},
+		{
+			name:        "GET /tickets/categories",
+			method:      http.MethodGet,
+			target:      "/tickets/categories",
+			wantStatus:  http.StatusInternalServerError,
+			wantMessage: "failed to list ticket categories",
+		},
+		{
+			name:        "GET /dashboard/needs-attention",
+			method:      http.MethodGet,
+			target:      "/dashboard/needs-attention",
+			wantStatus:  http.StatusInternalServerError,
+			wantMessage: "failed to list tickets",
 		},
 		{
 			name:        "GET /tickets/{id}/triages",
