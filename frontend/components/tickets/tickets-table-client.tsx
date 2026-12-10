@@ -56,6 +56,38 @@ const sortOptions: { value: TicketQuery["sort"]; label: string }[] = [
     { value: "title-desc", label: "Title Z–A" },
 ];
 
+function StatusBadge({ status }: { status: TicketStatus }) {
+    return (
+        <span className="whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+            {statusLabels[status]}
+        </span>
+    );
+}
+
+function PriorityBadge({ priority }: { priority: string | null }) {
+    if (!priority) {
+        return <NotAnalyzed />;
+    }
+
+    return (
+        <span
+            className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize ${
+                priorityStyles[priority] ?? priorityStyles.low
+            }`}
+        >
+            {priority}
+        </span>
+    );
+}
+
+function NotAnalyzed() {
+    return (
+        <span className="whitespace-nowrap text-xs text-slate-500">
+            Not analyzed
+        </span>
+    );
+}
+
 export default function TicketsTableClient({
     list,
     categories,
@@ -150,7 +182,7 @@ export default function TicketsTableClient({
                         defaultValue={query.q}
                         maxLength={MAX_SEARCH_LENGTH}
                         onChange={handleSearchChange}
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none placeholder:text-slate-400 focus:border-slate-500 focus:ring-2 focus:ring-slate-200"
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none placeholder:text-slate-500 focus:border-slate-500 focus:ring-2 focus:ring-slate-200"
                     />
                 </div>
 
@@ -300,81 +332,73 @@ export default function TicketsTableClient({
                     )}
                 </div>
             ) : (
+                // Narrow screens stack the other columns under the title, so
+                // the table never needs to scroll sideways.
                 <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-                    <div className="overflow-x-auto">
-                        <table className="w-full min-w-225">
-                            <thead className="border-b border-slate-200 bg-slate-50">
-                                <tr>
-                                    <th className="px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
-                                        Ticket
-                                    </th>
-                                    <th className="px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
-                                        Description
-                                    </th>
-                                    <th className="px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
-                                        Status
-                                    </th>
-                                    <th className="px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
-                                        Category
-                                    </th>
-                                    <th className="px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
-                                        Priority
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100">
-                                {items.map((ticket) => (
-                                    <tr
-                                        key={ticket.id}
-                                        className="transition hover:bg-slate-50"
-                                    >
-                                        <td className="px-5 py-4">
-                                            <Link
-                                                href={`/tickets/${ticket.id}`}
-                                                className="text-sm font-medium text-slate-900 transition hover:text-blue-700"
-                                            >
-                                                {ticket.title}
-                                            </Link>
-                                            <p className="mt-1 text-xs text-slate-500">
-                                                {ticket.id}
-                                            </p>
-                                        </td>
-                                        <td className="px-5 py-4 text-sm text-slate-600">
+                    <table className="w-full table-fixed">
+                        <thead className="border-b border-slate-200 bg-slate-50">
+                            <tr>
+                                <th scope="col" className="px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-slate-500 lg:w-72">
+                                    Ticket
+                                </th>
+                                <th scope="col" className="hidden px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-slate-500 lg:table-cell">
+                                    Description
+                                </th>
+                                <th scope="col" className="hidden w-36 px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-slate-500 md:table-cell">
+                                    Status
+                                </th>
+                                <th scope="col" className="hidden w-40 px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-slate-500 md:table-cell">
+                                    Category
+                                </th>
+                                <th scope="col" className="hidden w-36 px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-slate-500 md:table-cell">
+                                    Priority
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                            {items.map((ticket) => (
+                                <tr
+                                    key={ticket.id}
+                                    className="transition hover:bg-slate-50"
+                                >
+                                    <td className="px-5 py-4">
+                                        <Link
+                                            href={`/tickets/${ticket.id}`}
+                                            className="line-clamp-3 text-sm font-medium text-slate-900 transition hover:text-blue-700"
+                                        >
+                                            {ticket.title}
+                                        </Link>
+                                        <p className="mt-1 text-xs text-slate-500">
+                                            {ticket.id}
+                                        </p>
+                                        <div className="mt-2 flex flex-wrap items-center gap-2 md:hidden">
+                                            <StatusBadge status={ticket.status} />
+                                            <PriorityBadge priority={ticket.latest_triage_priority} />
+                                            {ticket.latest_triage_category && (
+                                                <span className="text-xs text-slate-600">
+                                                    {ticket.latest_triage_category}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </td>
+                                    <td className="hidden px-5 py-4 text-sm text-slate-600 lg:table-cell">
+                                        <p className="line-clamp-2">
                                             {ticket.description}
-                                        </td>
-                                        <td className="px-5 py-4">
-                                            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
-                                                {statusLabels[ticket.status]}
-                                            </span>
-                                        </td>
-                                        <td className="px-5 py-4 text-sm text-slate-600">
-                                            {ticket.latest_triage_category ?? (
-                                                <span className="whitespace-nowrap text-slate-400">
-                                                    Not analyzed
-                                                </span>
-                                            )}
-                                        </td>
-                                        <td className="px-5 py-4">
-                                            {ticket.latest_triage_priority ? (
-                                                <span
-                                                    className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize ${
-                                                        priorityStyles[ticket.latest_triage_priority] ??
-                                                        priorityStyles.low
-                                                    }`}
-                                                >
-                                                    {ticket.latest_triage_priority}
-                                                </span>
-                                            ) : (
-                                                <span className="whitespace-nowrap text-sm text-slate-400">
-                                                    Not analyzed
-                                                </span>
-                                            )}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                                        </p>
+                                    </td>
+                                    <td className="hidden px-5 py-4 md:table-cell">
+                                        <StatusBadge status={ticket.status} />
+                                    </td>
+                                    <td className="hidden px-5 py-4 text-sm text-slate-600 md:table-cell">
+                                        {ticket.latest_triage_category ?? <NotAnalyzed />}
+                                    </td>
+                                    <td className="hidden px-5 py-4 md:table-cell">
+                                        <PriorityBadge priority={ticket.latest_triage_priority} />
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
                 </div>
             )}
             </div>
