@@ -9,6 +9,8 @@ import { createTicket } from "@/lib/api/tickets";
 const MAX_TITLE_LENGTH = 255;
 const MAX_DESCRIPTION_LENGTH = 5000;
 
+const ERROR_ID = "ticket-form-error";
+
 export function TicketForm() {
     const router = useRouter();
 
@@ -75,10 +77,12 @@ export function TicketForm() {
                     value={title}
                     onChange={(event) => setTitle(event.target.value)}
                     maxLength={MAX_TITLE_LENGTH}
+                    aria-invalid={Boolean(error) && !title.trim()}
+                    aria-describedby={error ? ERROR_ID : undefined}
                     required
                     disabled={isSubmitting}
                     placeholder="e.g. Unable to access my account"
-                    className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200 disabled:bg-slate-50"
+                    className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200 disabled:bg-slate-50 aria-invalid:border-red-500"
                 />
             </div>
 
@@ -96,16 +100,18 @@ export function TicketForm() {
                     value={description}
                     onChange={(event) => setDescription(event.target.value)}
                     maxLength={MAX_DESCRIPTION_LENGTH}
+                    aria-invalid={Boolean(error) && !description.trim()}
+                    aria-describedby={error ? ERROR_ID : undefined}
                     required
                     rows={6}
                     disabled={isSubmitting}
                     placeholder="Describe the problem and what you have already tried..."
-                    className="w-full resize-y rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200 disabled:bg-slate-50"
+                    className="w-full resize-y rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200 disabled:bg-slate-50 aria-invalid:border-red-500"
                 />
             </div>
 
             {error && (
-                <p role="alert" className="text-sm text-red-600">
+                <p id={ERROR_ID} role="alert" className="text-sm text-red-600">
                     {error}
                 </p>
             )}
