@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { SITE_DESCRIPTION, SITE_TITLE, SITE_URL } from "@/lib/site";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -12,29 +13,25 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const siteTitle = "Tickordo — AI-Powered Support Ticket Triage";
-const siteDescription =
-  "Tickordo organizes support tickets and uses AI to help classify and prioritize them.";
-
 export const metadata: Metadata = {
-  metadataBase: new URL("https://tickordo.vercel.app"),
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: siteTitle,
+    default: SITE_TITLE,
     template: "%s · Tickordo",
   },
-  description: siteDescription,
+  description: SITE_DESCRIPTION,
   applicationName: "Tickordo",
   openGraph: {
     type: "website",
     siteName: "Tickordo",
-    title: siteTitle,
-    description: siteDescription,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
     locale: "en_US",
   },
   twitter: {
-    card: "summary",
-    title: siteTitle,
-    description: siteDescription,
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
   },
 };
 
