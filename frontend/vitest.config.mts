@@ -1,10 +1,12 @@
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  // Resolves the "@/" alias the same way Next.js does.
+  resolve: { tsconfigPaths: true },
   test: {
-    // The API client only depends on fetch, which Node provides globally.
+    // Component tests opt into a DOM with a "@vitest-environment" comment.
     environment: "node",
-    include: ["**/*.test.ts"],
+    include: ["**/*.test.{ts,tsx}"],
     exclude: ["node_modules/**", ".next/**"],
     // Undo vi.fn/vi.spyOn, vi.stubGlobal and vi.stubEnv after each test.
     restoreMocks: true,
