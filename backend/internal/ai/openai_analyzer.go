@@ -122,7 +122,7 @@ func (a *OpenAIAnalyzer) Analyze(
 	)
 
 	params := responses.ResponseNewParams{
-		Model: openai.ResponsesModel(a.model),
+		Model: a.model,
 		Input: responses.ResponseNewParamsInputUnion{
 			OfString: openai.String(input),
 		},
