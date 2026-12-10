@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log"
+	"log/slog"
 	"net/http"
 	"strings"
 	"unicode/utf8"
@@ -102,14 +102,14 @@ func (h *TicketHandler) Create(w http.ResponseWriter, r *http.Request) {
 		request.Description,
 	)
 	if err != nil {
-		log.Printf("failed to create ticket: %v", err)
+		slog.ErrorContext(r.Context(), "failed to create ticket", "error", err)
 		writeError(w, "failed to create ticket", http.StatusInternalServerError)
 		return
 	}
 
 	response, err := json.Marshal(ticket)
 	if err != nil {
-		log.Printf("failed to encode ticket response: %v", err)
+		slog.ErrorContext(r.Context(), "failed to encode ticket response", "error", err)
 		writeError(w, "failed to encode response", http.StatusInternalServerError)
 		return
 	}
@@ -118,7 +118,7 @@ func (h *TicketHandler) Create(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusCreated)
 
 	if _, err := w.Write(response); err != nil {
-		log.Printf("failed to write ticket response: %v", err)
+		slog.WarnContext(r.Context(), "failed to write ticket response", "error", err)
 	}
 }
 
@@ -131,43 +131,43 @@ func (h *TicketHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	list, err := h.service.ListTickets(r.Context(), params)
 	if err != nil {
-		log.Printf("failed to list tickets: %v", err)
+		slog.ErrorContext(r.Context(), "failed to list tickets", "error", err)
 		writeError(w, "failed to list tickets", http.StatusInternalServerError)
 		return
 	}
 
-	writeJSON(w, list)
+	writeJSON(w, r, list)
 }
 
 // ListNeedingAttention returns the most urgent unresolved tickets.
 func (h *TicketHandler) ListNeedingAttention(w http.ResponseWriter, r *http.Request) {
 	tickets, err := h.service.ListTicketsNeedingAttention(r.Context())
 	if err != nil {
-		log.Printf("failed to list tickets needing attention: %v", err)
+		slog.ErrorContext(r.Context(), "failed to list tickets needing attention", "error", err)
 		writeError(w, "failed to list tickets", http.StatusInternalServerError)
 		return
 	}
 
-	writeJSON(w, tickets)
+	writeJSON(w, r, tickets)
 }
 
 // ListCategories returns the categories that can be used to filter tickets.
 func (h *TicketHandler) ListCategories(w http.ResponseWriter, r *http.Request) {
 	categories, err := h.service.ListTicketCategories(r.Context())
 	if err != nil {
-		log.Printf("failed to list ticket categories: %v", err)
+		slog.ErrorContext(r.Context(), "failed to list ticket categories", "error", err)
 		writeError(w, "failed to list ticket categories", http.StatusInternalServerError)
 		return
 	}
 
-	writeJSON(w, categories)
+	writeJSON(w, r, categories)
 }
 
 // writeJSON sends value with status 200.
-func writeJSON(w http.ResponseWriter, value any) {
+func writeJSON(w http.ResponseWriter, r *http.Request, value any) {
 	response, err := json.Marshal(value)
 	if err != nil {
-		log.Printf("failed to marshal response: %v", err)
+		slog.ErrorContext(r.Context(), "failed to marshal response", "error", err)
 		writeError(w, "failed to encode response", http.StatusInternalServerError)
 		return
 	}
@@ -176,7 +176,7 @@ func writeJSON(w http.ResponseWriter, value any) {
 	w.WriteHeader(http.StatusOK)
 
 	if _, err := w.Write(response); err != nil {
-		log.Printf("failed to write response: %v", err)
+		slog.WarnContext(r.Context(), "failed to write response", "error", err)
 	}
 }
 
@@ -194,14 +194,14 @@ func (h *TicketHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		log.Printf("failed to get ticket: %v", err)
+		slog.ErrorContext(r.Context(), "failed to get ticket", "error", err)
 		writeError(w, "failed to get ticket", http.StatusInternalServerError)
 		return
 	}
 
 	response, err := json.Marshal(ticket)
 	if err != nil {
-		log.Printf("failed to marshal ticket response: %v", err)
+		slog.ErrorContext(r.Context(), "failed to marshal ticket response", "error", err)
 		writeError(w, "failed to encode response", http.StatusInternalServerError)
 		return
 	}
@@ -210,7 +210,7 @@ func (h *TicketHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 
 	if _, err := w.Write(response); err != nil {
-		log.Printf("failed to write ticket response: %v", err)
+		slog.WarnContext(r.Context(), "failed to write ticket response", "error", err)
 	}
 }
 
@@ -250,7 +250,7 @@ func (h *TicketHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		log.Printf("failed to update ticket status: %v", err)
+		slog.ErrorContext(r.Context(), "failed to update ticket status", "error", err)
 		writeError(w, "failed to update ticket status", http.StatusInternalServerError)
 		return
 	}

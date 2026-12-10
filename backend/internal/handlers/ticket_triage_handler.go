@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"log"
+	"log/slog"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -81,7 +81,7 @@ func (h *TicketTriageHandler) Create(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		log.Printf("failed to triage ticket: %v", err)
+		slog.ErrorContext(r.Context(), "failed to triage ticket", "error", err)
 		writeError(w, "failed to triage ticket", http.StatusInternalServerError)
 		return
 	}
@@ -89,7 +89,7 @@ func (h *TicketTriageHandler) Create(w http.ResponseWriter, r *http.Request) {
 	// Encode before writing headers so encoding errors can still return 500.
 	response, err := json.Marshal(triage)
 	if err != nil {
-		log.Printf("failed to marshal ticket triage response: %v", err)
+		slog.ErrorContext(r.Context(), "failed to marshal ticket triage response", "error", err)
 		writeError(w, "failed to encode response", http.StatusInternalServerError)
 		return
 	}
@@ -99,7 +99,7 @@ func (h *TicketTriageHandler) Create(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusCreated)
 
 	if _, err := w.Write(response); err != nil {
-		log.Printf("failed to write ticket triage response: %v", err)
+		slog.WarnContext(r.Context(), "failed to write ticket triage response", "error", err)
 	}
 }
 
@@ -119,7 +119,7 @@ func (h *TicketTriageHandler) List(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		log.Printf("failed to list ticket triages: %v", err)
+		slog.ErrorContext(r.Context(), "failed to list ticket triages", "error", err)
 		writeError(w, "failed to retrieve ticket triage history", http.StatusInternalServerError)
 		return
 	}
@@ -132,7 +132,7 @@ func (h *TicketTriageHandler) List(w http.ResponseWriter, r *http.Request) {
 	// Encode before writing headers so encoding errors can still return 500.
 	response, err := json.Marshal(triages)
 	if err != nil {
-		log.Printf("failed to marshal ticket triages response: %v", err)
+		slog.ErrorContext(r.Context(), "failed to marshal ticket triages response", "error", err)
 		writeError(w, "failed to encode response", http.StatusInternalServerError)
 		return
 	}
@@ -142,7 +142,7 @@ func (h *TicketTriageHandler) List(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 
 	if _, err := w.Write(response); err != nil {
-		log.Printf("failed to write ticket triages response: %v", err)
+		slog.WarnContext(r.Context(), "failed to write ticket triages response", "error", err)
 	}
 }
 
@@ -167,7 +167,7 @@ func (h *TicketTriageHandler) GetLatest(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 
-		log.Printf("failed to get latest ticket triage: %v", err)
+		slog.ErrorContext(r.Context(), "failed to get latest ticket triage", "error", err)
 		writeError(w, "failed to retrieve latest ticket triage", http.StatusInternalServerError)
 		return
 	}
@@ -175,7 +175,7 @@ func (h *TicketTriageHandler) GetLatest(w http.ResponseWriter, r *http.Request) 
 	// Convert the response to JSON before writing the HTTP headers.
 	response, err := json.Marshal(triage)
 	if err != nil {
-		log.Printf("failed to marshal ticket triage: %v", err)
+		slog.ErrorContext(r.Context(), "failed to marshal ticket triage", "error", err)
 		writeError(w, "failed to retrieve latest ticket triage", http.StatusInternalServerError)
 		return
 	}
@@ -184,6 +184,6 @@ func (h *TicketTriageHandler) GetLatest(w http.ResponseWriter, r *http.Request) 
 	w.WriteHeader(http.StatusOK)
 
 	if _, err := w.Write(response); err != nil {
-		log.Printf("failed to write ticket triage response: %v", err)
+		slog.WarnContext(r.Context(), "failed to write ticket triage response", "error", err)
 	}
 }

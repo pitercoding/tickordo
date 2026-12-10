@@ -2,7 +2,7 @@ package middleware
 
 import (
 	"encoding/json"
-	"log"
+	"log/slog"
 	"net/http"
 	"net/netip"
 
@@ -31,14 +31,14 @@ func RateLimit(limiter Limiter, trusted []netip.Prefix) func(http.Handler) http.
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			ip := ClientIP(r, trusted)
 			if !ip.IsValid() {
-				log.Printf("rate limit: cannot resolve client IP from RemoteAddr %q", r.RemoteAddr)
+				slog.ErrorContext(r.Context(), "rate limit: cannot resolve client IP", "remote_addr", r.RemoteAddr)
 				writeJSONError(w, "failed to identify client", http.StatusInternalServerError)
 				return
 			}
 
 			decision, err := limiter.Allow(ip.String())
 			if err != nil {
-				log.Printf("rate limit: %v", err)
+				slog.ErrorContext(r.Context(), "rate limit failed", "error", err)
 				writeJSONError(w, "failed to identify client", http.StatusInternalServerError)
 				return
 			}
@@ -62,6 +62,6 @@ func writeJSONError(w http.ResponseWriter, message string, status int) {
 
 	// The status code is already sent, so an encoding error can only be logged.
 	if err := json.NewEncoder(w).Encode(map[string]string{"error": message}); err != nil {
-		log.Printf("failed to write error response: %v", err)
+		slog.Warn("failed to write error response", "error", err)
 	}
 }

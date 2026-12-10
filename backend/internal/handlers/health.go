@@ -2,7 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
-	"log"
+	"log/slog"
 	"net/http"
 )
 
@@ -16,6 +16,6 @@ func Health(w http.ResponseWriter, r *http.Request) {
 	// The status code is already sent once Encode starts writing, so an
 	// error here can only be logged, not turned into a 500 response.
 	if err := json.NewEncoder(w).Encode(response); err != nil {
-		log.Printf("failed to write health response: %v", err)
+		slog.WarnContext(r.Context(), "failed to write health response", "error", err)
 	}
 }

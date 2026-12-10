@@ -4,7 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"log"
+	"fmt"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -12,23 +13,23 @@ import (
 )
 
 const (
-	usageLogPrefix = "openai usage: "
+	usageLogMessage = "openai usage"
 
 	// testServedModel differs from testModel so the tests can tell that the
 	// log uses the model returned by the API, not the configured one.
 	testServedModel = "test-model-2026-01-01"
 )
 
-// captureLog redirects the global logger to a buffer until the test ends.
-// Tests that use it must not call t.Parallel.
+// captureLog makes the default logger write JSON to a buffer until the test
+// ends. Tests that use it must not call t.Parallel.
 func captureLog(t *testing.T) *bytes.Buffer {
 	t.Helper()
 
 	var buf bytes.Buffer
 
-	previous := log.Writer()
-	log.SetOutput(&buf)
-	t.Cleanup(func() { log.SetOutput(previous) })
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
 
 	return &buf
 }
@@ -69,41 +70,36 @@ func fullUsage() map[string]any {
 	}
 }
 
-// usageLogFields finds the single usage line in the log and returns its
-// key=value fields, with quoted values unquoted.
+// usageLogFields finds the single usage record in the log and returns its
+// fields formatted as text.
 func usageLogFields(t *testing.T, logs string) map[string]string {
 	t.Helper()
 
-	var lines []string
-	for _, line := range strings.Split(logs, "\n") {
-		if strings.Contains(line, usageLogPrefix) {
-			lines = append(lines, line)
+	var records []map[string]any
+
+	for _, line := range strings.Split(strings.TrimSpace(logs), "\n") {
+		var record map[string]any
+
+		decoder := json.NewDecoder(strings.NewReader(line))
+		decoder.UseNumber()
+
+		if err := decoder.Decode(&record); err != nil {
+			t.Fatalf("log line is not JSON: %v; log:\n%s", err, logs)
+		}
+
+		if record["msg"] == usageLogMessage {
+			records = append(records, record)
 		}
 	}
 
-	if len(lines) != 1 {
-		t.Fatalf("found %d usage log lines, want 1; log:\n%s", len(lines), logs)
+	if len(records) != 1 {
+		t.Fatalf("found %d usage records, want 1; log:\n%s", len(records), logs)
 	}
 
-	_, rest, _ := strings.Cut(lines[0], usageLogPrefix)
 	fields := map[string]string{}
 
-	for _, pair := range strings.Fields(rest) {
-		key, value, ok := strings.Cut(pair, "=")
-		if !ok {
-			t.Fatalf("usage log field %q is not key=value", pair)
-		}
-
-		if strings.HasPrefix(value, `"`) {
-			unquoted, err := strconv.Unquote(value)
-			if err != nil {
-				t.Fatalf("usage log field %q has an invalid quoted value: %v", pair, err)
-			}
-
-			value = unquoted
-		}
-
-		fields[key] = value
+	for key, value := range records[0] {
+		fields[key] = fmt.Sprint(value)
 	}
 
 	return fields
@@ -170,7 +166,7 @@ func TestOpenAIAnalyzerAnalyze_UsageLogOmitsContent(t *testing.T) {
 
 	got := logs.String()
 
-	if !strings.Contains(got, usageLogPrefix) {
+	if !strings.Contains(got, usageLogMessage) {
 		t.Fatalf("no usage log line; log:\n%s", got)
 	}
 
@@ -285,7 +281,7 @@ func TestOpenAIAnalyzerAnalyze_NoUsageLogOnAPIError(t *testing.T) {
 				t.Fatal("Analyze() returned nil error, want an error")
 			}
 
-			if strings.Contains(logs.String(), usageLogPrefix) {
+			if strings.Contains(logs.String(), usageLogMessage) {
 				t.Errorf("usage was logged for a failed request; log:\n%s", logs.String())
 			}
 		})
