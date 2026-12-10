@@ -1,4 +1,5 @@
-# Manual database migration runner for Tickordo (golang-migrate).
+# Database migration runner for Tickordo (golang-migrate). Docker Compose runs
+# it with "up" before starting the API; elsewhere it is run by hand.
 #
 # Build from the repository root (the build context must be "."):
 #   docker build -f docker/migrate.Dockerfile -t tickordo-migrate .
